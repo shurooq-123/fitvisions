@@ -152,3 +152,6 @@ String cloudMeasuredAvatarPrompt(
       '${hasPortrait ? 'Preserve the facial features already present on reference image 0.' : _blankAvatarFace} '
       '${changes.isEmpty ? '' : 'Requested garment changes: $changes.'}';
 }
+
+const regionalTryOnAccessories =
+    'Only if the garment reference clearly depicts a women Omani three-piece outfit, Dhofari dress or mukhawar, automatically style the fitting with traditional gold mafraq along the centre hair parting and forehead, a gold necklace, wrist banajri bangles and rings. Keep the scarf and all garment construction intact. For other outfits do not add these accessories. Photorealistic fabric, natural lighting and realistic proportions, no cartoon styling. Accessories must not replace or obscure the embroidery.';

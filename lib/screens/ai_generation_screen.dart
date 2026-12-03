@@ -553,7 +553,9 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       size: widget.size,
       changes: edit ? editInstructions : '',
     );
-    return generator(prompt, [body, if (clothingBytes != null) clothingBytes]);
+    return generator(
+        '$prompt ${clothingBytes != null && gender == AvatarGender.female ? regionalTryOnAccessories : ""}',
+        [body, if (clothingBytes != null) clothingBytes]);
   }
 
   void rotateAvatar(int step) {
@@ -722,7 +724,8 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       photos
           .add(await renderBodyReferenceSheet(MeasurementAvatar(measurements)));
     }
-    final genderInstruction = widget.avatarGender == null
+    final genderInstruction = widget.compactDesignResult ||
+            widget.avatarGender == null
         ? ''
         : ' The avatar must remain an adult ${widget.avatarGender!.subject}, including for unisex garments. Use the entered body measurements; do not copy the reference model body or gender. ';
     final bodyInstruction = widget.measuredBodyReference
@@ -735,7 +738,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
         : widget.prompt;
     return (widget.generator ?? AiGenerationService.generate)(
       editImage
-          ? 'Edit reference image 0: $editInstructions. ${structureChanged ? 'Reshape the same dressed figure using these body measurements in cm: $measurements. Preserve the garment design.' : ''} $genderInstruction $bodyInstruction Preserve all other details. Fully clothed, non-explicit fashion image. ${widget.outfitDetails}'
+          ? 'Edit reference image 0: $editInstructions. ${structureChanged ? 'Reshape the same dressed figure using these body measurements in cm: $measurements. Preserve the garment design.' : ''} $genderInstruction $bodyInstruction Preserve all other details. ${widget.compactDesignResult ? 'Photorealistic clothing product only; no person, avatar, mannequin or jewellery.' : 'Fully clothed, non-explicit fashion image.'} ${widget.outfitDetails}'
           : '${widget.outfitDetails} $basePrompt$genderInstruction$bodyInstruction ${edit ? 'Additional requested changes: $editInstructions' : ''}',
       photos,
     );

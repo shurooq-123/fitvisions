@@ -216,3 +216,18 @@ const regionalOutfitReferences = <RegionalOutfitReference>[
   RegionalOutfitReference('mukhawar-5', 'images/mukhawar_reference_5.png',
       'Plum', mukhawarClothes, [.32, .04, .68, .96]),
 ];
+
+// Product-stage instructions deliberately contain no wearer or jewellery.
+String omaniProductInstructions(bool male, Map<String, String> answers) {
+  final cut = male
+      ? 'Collarless ankle-length Omani dishdasha with short neck tassel and kumma; include mussar or bisht only when selected.'
+      : switch (answers['Outfit type']) {
+          dhofariClothes =>
+            'Dhofari velvet dress with shorter front and a long rear train. Embroidery on chest, cuffs, lower hem and train. Arrange the train visibly alongside the dress.',
+          mukhawarClothes =>
+            'Long flowing mukhawar in silk, crepe or lined chiffon, patterned fabric, embroidery on chest and sleeves, with a matching scarf.',
+          _ =>
+            'Three separate matching pieces: knee-length Omani dishdasha, sirwal trousers and lihaf. The lihaf and sirwal MUST share the same base colour. Preserve the reference chest panel, cuff and hem embroidery, and embroidered lower trouser legs.',
+        };
+  return 'CLOTHING PRODUCT ONLY. $cut Copy garment construction and embroidery placement from the supplied reference, applying chosen fabric and colours. Ignore reference faces, bodies, jewellery, phones, text and backgrounds. No person or mannequin. No jewellery. Photorealistic textile product photography.';
+}

@@ -292,11 +292,10 @@ void main() {
     await tapVisible(tester, 'Create design');
     final screen =
         tester.widget<AiGenerationScreen>(find.byType(AiGenerationScreen));
-    expect(screen.outfitDetails,
-        contains('black academic mortarboard with a tassel'));
-    expect(
-        screen.outfitDetails, contains('open-front academic graduation gown'));
-    expect(screen.outfitDetails, contains('clearly visible down to its hem'));
+    expect(screen.outfitDetails, contains('mortarboard as separate clothing items'));
+    expect(screen.prompt, contains('ONLY the complete outfit'));
+    expect(screen.prompt, contains('No avatar, human'));
+    expect(screen.personalPhoto, isNull);
     expect(screen.prompt, contains('Silhouette: A-line'));
     expect(screen.prompt, contains('Length: Midi'));
   });

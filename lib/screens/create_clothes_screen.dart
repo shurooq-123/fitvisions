@@ -269,10 +269,6 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
           'Dishdasha embroidery': omaniMaleEmbroidery,
         } else ...{
           'Dress embroidery': omaniFemaleEmbroidery,
-          'Mafraq head jewellery': ['No', 'Yes'],
-          'Necklace': ['No', 'Yes'],
-          'Bangles': ['No', 'Yes'],
-          'Rings': ['No', 'Yes'],
         },
         'Fabric': male
             ? omaniMaleFabrics
@@ -408,26 +404,16 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                   final templates = traditional
                       ? omaniReferencePaths(male, details)
                       : <String>[];
-                  final rules =
-                      traditional ? omaniOutfitInstructions(male, details) : '';
+                  final rules = traditional
+                      ? omaniProductInstructions(male, details)
+                      : '';
                   final selectedDress = traditional
                       ? (male
                           ? selectOmaniMaleReference(details)
                           : selectOmaniFemaleReference(details))
                       : dressReference;
-                  final faceIndex =
-                      templates.length + (selectedDress == null ? 0 : 1);
                   final graduation = occasion == 'Graduation'
-                      ? 'GRADUATION ATTIRE. Show one front-facing, full-body avatar. The '
-                          'selected outfit is the focal point, clearly visible down to its hem. '
-                          'Put a square black academic mortarboard with a tassel '
-                          'on the avatar’s head and an open-front academic graduation gown '
-                          'in plain matte black over the selected outfit. Wear the gown '
-                          'unfastened, with its left and right panels falling behind both '
-                          'arms like an open coat. Leave the neckline, bodice and front of '
-                          'the outfit unobstructed. Preserve the chosen silhouette, colour, '
-                          'fabric and embroidery on the outfit underneath. '
-                          '${traditional && !male ? 'Wear the lihaf under the mortarboard, framing the visible face, with one end draped over a shoulder.' : ''}'
+                      ? 'Include an open academic gown and mortarboard as separate clothing items, without a wearer.'
                       : '';
                   Navigator.push(
                       context,
@@ -438,7 +424,6 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                                     ? AvatarGender.male
                                     : AvatarGender.female,
                                 compactDesignResult: true,
-                                personalPhoto: facePhoto,
                                 dressReference: selectedDress,
                                 outfitDetails: [
                                   graduation,
@@ -446,15 +431,12 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                                   if (selectedDress != null)
                                     selectedDress.description,
                                 ].join(' '),
-                                photos: [
-                                  ...templates,
-                                  if (facePhoto != null) facePhoto!
-                                ],
+                                photos: templates,
                                 preferredColour: answers['Favourite colour'],
                                 prompt:
                                     '${selectedDress == null ? '' : 'The first image is the single selected garment reference: ${selectedDress.description}. Match its cut and details closely while applying the user preferences; output only one outfit. '} '
                                     '${templates.isEmpty ? '' : 'Reference image 0 shows the Omani garment cut and embroidery. Use the other Omani clothing references to understand how the pieces are worn. Follow the user’s garment, colour and accessory choices. Ignore the reference models’ faces. '} '
-                                    '${facePhoto == null ? 'Create one full-body 3D-style adult avatar wearing the designed outfit. Use a smooth featureless mannequin head without eyes, nose or mouth.' : 'Use reference image $faceIndex only for the face. Show one full-body 3D-style avatar wearing the requested outfit, preserving the reference face. Ignore the clothes in the face photo.'} Output one combined dressed avatar. Apply the selected clothing preferences. Neutral studio background, head to feet visible, realistic fabric, no text. $ageGuidance Keep the outfit within the selected occasion. Design preferences: ${details.entries.map((e) => '${e.key}: ${e.value}').join('; ')}.',
+                                    'Create a photorealistic studio product photograph of ONLY the complete outfit, arranged neatly as a flat lay. No avatar, human, face, skin, mannequin, hands or jewellery. Real fabric texture, realistic stitching, folds and embroidery, not CGI, cartoon or illustration. Show every garment fully, including trousers and scarf when part of the outfit. Preserve the reference cut and embroidery placement. Soft neutral background, no text. Design preferences: ${details.entries.map((e) => '${e.key}: ${e.value}').join('; ')}.',
                               )));
                 }),
                 const SizedBox(height: 12),

@@ -39,6 +39,14 @@ void main() {
     expect(omaniOutfitInstructions(false, {}),
         contains('same base colour as the sirwal'));
   });
+  test('Product instructions separate clothing from avatar jewellery', () {
+    for (final type in femaleRegionalOutfits) {
+      final prompt = omaniProductInstructions(false, {'Outfit type': type});
+      expect(prompt, contains('No person or mannequin'));
+      expect(prompt, contains('No jewellery'));
+      expect(prompt, contains('Photorealistic'));
+    }
+  });
   test('Fabric and embroidery select appropriate reference', () {
     final ref = selectOmaniMaleReference({
       'Fabric': 'Wool',
