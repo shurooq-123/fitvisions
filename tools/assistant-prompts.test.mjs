@@ -13,3 +13,13 @@ test('outfit reference is passed as vision content without personal inference',(
  assert.equal(m[1].content[1].type,'image_url');assert.match(m[0].content,/Ignore faces/);assert.match(m[0].content,/3 suitable clothing pieces/);
  assert.throws(()=>assistantMessages('/recommendations',{measurements:{Height:170,Chest:93,Waist:75,Hips:99},preferences:'blue',image:'invalid!'}));
 });
+
+test('explicit skin tone and gender guide recommendations without inferred traits',()=>{
+ const input={measurements:{Height:170,Chest:93,Waist:75,Hips:99},preferences:'Formal clothing',skinTone:'Deep',gender:'male'};
+ const messages=assistantMessages('/recommendations',input);
+ const data=JSON.parse(messages[1].content);
+ assert.equal(data.skinTone,'Deep');assert.equal(data.gender,'male');
+ assert.match(messages[0].content,/explicitly supplied skin tone/);
+ assert.throws(()=>assistantMessages('/recommendations',{...input,skinTone:'invented'}));
+ assert.throws(()=>assistantMessages('/recommendations',{...input,gender:'invalid'}));
+});

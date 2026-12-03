@@ -37,13 +37,14 @@ void paintPhotoMarks(Canvas canvas, List<PhotoMark> marks, Size size) {
       canvas.drawLine(a, b, p);
       final angle = math.atan2(b.dy - a.dy, b.dx - a.dx),
           length = size.shortestSide * .05;
-      for (final side in [-.55, .55])
+      for (final side in [-.55, .55]) {
         canvas.drawLine(
             b,
             b -
                 Offset(math.cos(angle + side) * length,
                     math.sin(angle + side) * length),
             p);
+      }
     }
   }
 }
@@ -60,7 +61,9 @@ Future<ui.Image> renderEditedPhoto(ui.Image source, Rect crop, int width,
       crop.left < 0 ||
       crop.top < 0 ||
       crop.right > 1 ||
-      crop.bottom > 1) throw ArgumentError('Invalid image dimensions');
+      crop.bottom > 1) {
+    throw ArgumentError('Invalid image dimensions');
+  }
   final rec = ui.PictureRecorder();
   final canvas = Canvas(rec);
   canvas.scale(width / (source.width * crop.width),
@@ -90,15 +93,10 @@ class PhotoEditorScreen extends StatefulWidget {
 class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
   ui.Image? image;
   String? error;
-  bool saving = false, locked = true;
-  String mode = 'Crop';
+  bool saving = false;
   Rect crop = const Rect.fromLTWH(0, 0, 1, 1);
   Offset? start, end;
-  Color colour = Colors.red;
-  final marks = <PhotoMark>[];
-  final width = TextEditingController(),
-      height = TextEditingController(),
-      text = TextEditingController();
+  final width = TextEditingController(), height = TextEditingController();
   @override
   void initState() {
     super.initState();
@@ -152,7 +150,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
       error = null;
     });
     try {
-      final result = await renderEditedPhoto(image!, crop, w, h, marks);
+      final result = await renderEditedPhoto(image!, crop, w, h, const []);
       final bytes = await result.toByteData(format: ui.ImageByteFormat.png);
       result.dispose();
       if (bytes == null) throw StateError('No image');
@@ -162,8 +160,9 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
       await file.writeAsBytes(bytes.buffer.asUint8List());
       if (mounted) Navigator.pop(context, file.path);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => error = 'Could not save edited photo. Try again.');
+      }
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -174,7 +173,6 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
     image?.dispose();
     width.dispose();
     height.dispose();
-    text.dispose();
     super.dispose();
   }
 
@@ -196,79 +194,34 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                   : SingleChildScrollView(
                       padding: const EdgeInsets.all(16),
                       child: Column(children: [
-                        Wrap(spacing: 8, children: [
-                          for (final tool in ['Crop', 'Arrow', 'Text'])
-                            ChoiceChip(
-                                label: AppText(tool),
-                                selected: mode == tool,
-                                onSelected: saving
-                                    ? null
-                                    : (_) => setState(() => mode = tool))
-                        ]),
+                        const Chip(label: AppText('Crop')),
                         const SizedBox(height: 12),
-                        AppText(mode == 'Crop'
-                            ? 'Drag on the image to select the area to keep.'
-                            : mode == 'Arrow'
-                                ? 'Drag to draw an arrow.'
-                                : 'Enter text, then tap its position on the image.'),
-                        if (mode == 'Text')
-                          TextField(
-                              controller: text,
-                              maxLength: 100,
-                              decoration: InputDecoration(
-                                  labelText: tr('Annotation text'))),
-                        if (mode != 'Crop')
-                          Wrap(children: [
-                            for (final c in [
-                              Colors.red,
-                              Colors.white,
-                              Colors.black,
-                              Colors.blue
-                            ])
-                              IconButton(
-                                  tooltip: c == colour
-                                      ? tr('Selected colour')
-                                      : tr('Choose colour'),
-                                  onPressed: () => setState(() => colour = c),
-                                  icon: Icon(
-                                      c == colour
-                                          ? Icons.check_circle
-                                          : Icons.circle,
-                                      color: c))
-                          ]),
+                        const AppText(
+                            'Drag on the image to select the area to keep.'),
                         AspectRatio(
                             aspectRatio: image!.width / image!.height,
                             child: LayoutBuilder(builder: (context, box) {
                               final size = box.biggest;
                               return GestureDetector(
-                                  onTapUp: mode != 'Text' || saving
-                                      ? null
-                                      : (d) {
-                                          if (text.text.trim().isEmpty) return;
-                                          setState(() => marks.add(PhotoMark(
-                                              point(d.localPosition, size),
-                                              Offset.zero,
-                                              colour,
-                                              text: text.text.trim())));
-                                        },
-                                  onPanStart: mode == 'Text' || saving
+                                  onPanStart: saving
                                       ? null
                                       : (d) => setState(() {
                                             start =
                                                 point(d.localPosition, size);
                                             end = start;
                                           }),
-                                  onPanUpdate: mode == 'Text' || saving
+                                  onPanUpdate: saving
                                       ? null
                                       : (d) => setState(() =>
                                           end = point(d.localPosition, size)),
-                                  onPanEnd: mode == 'Text' || saving
+                                  onPanEnd: saving
                                       ? null
                                       : (_) {
-                                          if (start == null || end == null)
+                                          if (start == null || end == null) {
                                             return;
+                                          }
                                           setState(() {
-                                            if (mode == 'Crop') {
+                                            {
                                               final r =
                                                   Rect.fromPoints(start!, end!);
                                               if (r.width > .02 &&
@@ -276,17 +229,14 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                                                 crop = r;
                                                 resetSize();
                                               }
-                                            } else {
-                                              marks.add(PhotoMark(
-                                                  start!, end!, colour));
                                             }
                                             start = null;
                                             end = null;
                                           });
                                         },
                                   child: CustomPaint(
-                                      painter: _PhotoPainter(image!, crop,
-                                          marks, mode, start, end, colour)));
+                                      painter: _PhotoPainter(
+                                          image!, crop, start, end)));
                             })),
                         Wrap(spacing: 8, children: [
                           TextButton(
@@ -295,50 +245,6 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
                                     resetSize();
                                   }),
                               child: const AppText('Reset crop')),
-                          TextButton(
-                              onPressed: marks.isEmpty
-                                  ? null
-                                  : () => setState(marks.removeLast),
-                              child: const AppText('Undo annotation'))
-                        ]),
-                        Row(children: [
-                          Expanded(
-                              child: TextField(
-                                  controller: width,
-                                  keyboardType: TextInputType.number,
-                                  decoration: InputDecoration(
-                                      labelText: tr('Width (px)')),
-                                  onChanged: (v) {
-                                    final n = int.tryParse(v);
-                                    if (locked && n != null)
-                                      height.text = (n *
-                                              image!.height *
-                                              crop.height /
-                                              (image!.width * crop.width))
-                                          .round()
-                                          .toString();
-                                  })),
-                          IconButton(
-                              tooltip: tr('Keep proportions'),
-                              onPressed: () => setState(() => locked = !locked),
-                              icon:
-                                  Icon(locked ? Icons.lock : Icons.lock_open)),
-                          Expanded(
-                              child: TextField(
-                                  controller: height,
-                                  keyboardType: TextInputType.number,
-                                  decoration: InputDecoration(
-                                      labelText: tr('Height (px)')),
-                                  onChanged: (v) {
-                                    final n = int.tryParse(v);
-                                    if (locked && n != null)
-                                      width.text = (n *
-                                              image!.width *
-                                              crop.width /
-                                              (image!.height * crop.height))
-                                          .round()
-                                          .toString();
-                                  }))
                         ]),
                         if (error != null)
                           AppText(error!,
@@ -353,14 +259,10 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
 }
 
 class _PhotoPainter extends CustomPainter {
-  _PhotoPainter(this.image, this.crop, this.marks, this.mode, this.start,
-      this.end, this.colour);
+  _PhotoPainter(this.image, this.crop, this.start, this.end);
   final ui.Image image;
   final Rect crop;
-  final List<PhotoMark> marks;
-  final String mode;
   final Offset? start, end;
-  final Color colour;
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawImageRect(
@@ -368,12 +270,8 @@ class _PhotoPainter extends CustomPainter {
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
         Offset.zero & size,
         Paint());
-    paintPhotoMarks(canvas, marks, size);
-    if (mode == 'Arrow' && start != null && end != null)
-      paintPhotoMarks(canvas, [PhotoMark(start!, end!, colour)], size);
-    final r = mode == 'Crop' && start != null && end != null
-        ? Rect.fromPoints(start!, end!)
-        : crop;
+    final r =
+        start != null && end != null ? Rect.fromPoints(start!, end!) : crop;
     final rect = Rect.fromLTWH(r.left * size.width, r.top * size.height,
         r.width * size.width, r.height * size.height);
     final outside = Path()

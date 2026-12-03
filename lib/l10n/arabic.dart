@@ -1,5 +1,8 @@
 // Presentation strings; stored database values remain unchanged.
 const arabic = <String, String>{
+  "Try on with my measurements": "جرّب بمقاساتي",
+  "Could not open the selected outfit. Try again.":
+      "تعذر فتح الملابس المختارة. حاول مرة أخرى.",
   "days remaining": "يوم متبقٍ",
   "Looks inspired by your measurements and preferences.":
       "إطلالات مقترحة حسب مقاساتك وتفضيلاتك.",
