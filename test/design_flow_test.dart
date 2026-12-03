@@ -260,13 +260,12 @@ void main() {
     expect(formal, contains('mussar around the kumma'));
     expect(formal, contains('Add an open bisht'));
     final woman = omaniOutfitInstructions(false, const {});
-    expect(woman, contains('ending below the knees'));
-    expect(woman, contains('separate sirwal trousers'));
-    expect(woman, contains('lihaf shawl worn on the head'));
-    expect(omaniReferencePaths(false, const {}),
-        ['images/omani_women.png', 'images/omani_female_worn.jpg']);
+    expect(woman, contains('knee-length or just-below-knee'));
+    expect(woman, contains('separate visible sirwal'));
+    expect(woman, contains('lihaf on the head'));
+    expect(omaniReferencePaths(false, const {}), isEmpty);
     expect(omaniReferencePaths(true, const {}),
-        ['images/omani_men.png', 'images/omani_male_worn.jpg']);
+        ['images/omani_male_worn.jpg']);
   });
 
   testWidgets('graduation keeps the dress under the cap and gown',

@@ -25,7 +25,8 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
   DressReference? dressReference;
   int formRevision = 0;
   bool get male => answers['Gender / clothing style'] == 'Male';
-  bool get traditional => answers['Outfit type'] == traditionalOmaniClothes;
+  bool get traditional =>
+      femaleRegionalOutfits.contains(answers['Outfit type']);
 
   static const baseQuestions = <String, List<String>>{
     'Gender / clothing style': ['Female', 'Male'],
@@ -94,6 +95,27 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
       'Grey',
       'Teal',
       'Gold',
+      'Dusty rose',
+      'Blush',
+      'Mauve',
+      'Lavender',
+      'Plum',
+      'Burgundy',
+      'Sage',
+      'Emerald',
+      'Olive',
+      'Mint',
+      'Sky blue',
+      'Petrol blue',
+      'Ivory',
+      'Champagne',
+      'Caramel',
+      'Mocha',
+      'Peach',
+      'Terracotta',
+      'Mustard',
+      'Orange',
+      'Silver',
       'No preference'
     ],
     'Details': ['Minimal', 'Embroidery', 'Lace', 'Beading', 'No preference'],
@@ -147,10 +169,10 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
       };
     }
     return switch (occasion) {
-      'Bridal dress' => ['Bridal gown', traditionalOmaniClothes],
-      'Graduation' => ['Graduation dress', traditionalOmaniClothes],
+      'Bridal dress' => ['Bridal gown', ...femaleRegionalOutfits],
+      'Graduation' => ['Graduation dress', ...femaleRegionalOutfits],
       'Eid' || 'Wedding guest' || 'Birthday' || 'Everyday' => [
-          traditionalOmaniClothes,
+          ...femaleRegionalOutfits,
           'Other outfits'
         ],
       _ => ['Other outfits'],
@@ -244,11 +266,21 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
         if (male) ...{
           'Headwear': ['Kumma', 'Kumma with Mussar'],
           'Bisht (optional)': ['No bisht', 'Add bisht'],
+          'Dishdasha embroidery': omaniMaleEmbroidery,
         } else ...{
-          'Dress embroidery': ['Subtle', 'Decorative'],
-          'Lihaf colour (optional)': ['Match the dress', 'Contrasting colour'],
+          'Dress embroidery': omaniFemaleEmbroidery,
+          'Mafraq head jewellery': ['No', 'Yes'],
+          'Necklace': ['No', 'Yes'],
+          'Bangles': ['No', 'Yes'],
+          'Rings': ['No', 'Yes'],
         },
-        'Fabric': baseQuestions['Fabric']!,
+        'Fabric': male
+            ? omaniMaleFabrics
+            : type == dhofariClothes
+                ? ['Velvet']
+                : type == mukhawarClothes
+                    ? ['Silk', 'Crepe', 'Chiffon']
+                    : omaniFemaleFabrics,
         'Favourite colour': baseQuestions['Favourite colour']!,
       };
     }
@@ -378,7 +410,11 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                       : <String>[];
                   final rules =
                       traditional ? omaniOutfitInstructions(male, details) : '';
-                  final selectedDress = traditional ? null : dressReference;
+                  final selectedDress = traditional
+                      ? (male
+                          ? selectOmaniMaleReference(details)
+                          : selectOmaniFemaleReference(details))
+                      : dressReference;
                   final faceIndex =
                       templates.length + (selectedDress == null ? 0 : 1);
                   final graduation = occasion == 'Graduation'
@@ -567,7 +603,11 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
             if (question.key == 'Outfit type' && traditional)
               AppText(male
                   ? 'Ankle-length dishdasha and embroidered kumma'
-                  : 'Below-knee dress, sirwal trousers and lihaf shawl'),
+                  : answers['Outfit type'] == dhofariClothes
+                      ? 'Velvet outfit with embroidery and a long train'
+                      : answers['Outfit type'] == mukhawarClothes
+                          ? 'Embroidered flowing dress with matching scarf'
+                          : 'Below-knee dress, sirwal trousers and lihaf shawl'),
             const SizedBox(height: 18),
           ],
           PrototypePanel(
