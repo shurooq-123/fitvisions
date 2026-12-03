@@ -136,7 +136,7 @@ String omaniOutfitInstructions(bool male, Map<String, String> answers) {
       mukhawarClothes =>
         'MUKHAWAR: long flowing dress in the chosen silk, crepe or lined chiffon, with coloured fabric patterns and embroidery on chest and sleeves. Add a matching head scarf in colours from the fabric.',
       _ =>
-        'OMANI WOMEN THREE-PIECE OUTFIT: knee-length or just-below-knee embroidered dishdasha, separate visible sirwal with embroidered lower legs, and lihaf on the head and shoulders. The lihaf MUST have the same base colour as the sirwal. Match reference embroidery placement on chest, cuffs and lower hem. Do not replace with an ankle-length gown.',
+        'OMANI WOMEN THREE-PIECE OUTFIT: knee-length or just-below-knee embroidered dishdasha, separate visible sirwal with embroidered lower legs, and lihaf on the head and shoulders. The lihaf MUST have the same base colour as the sirwal. ${omaniLihafInstructions(answers)} Match reference embroidery placement on chest, cuffs and lower hem. Do not replace with an ankle-length gown.',
     };
     return '$cut Fabric: ${answers['Fabric'] ?? ''}. Embroidery: ${answers['Dress embroidery'] ?? ''}. '
         'Apply the selected colours. Keep the entire outfit and feet in frame. '
@@ -227,7 +227,13 @@ String omaniProductInstructions(bool male, Map<String, String> answers) {
           mukhawarClothes =>
             'Long flowing mukhawar in silk, crepe or lined chiffon, patterned fabric, embroidery on chest and sleeves, with a matching scarf.',
           _ =>
-            'Three separate matching pieces: knee-length Omani dishdasha, sirwal trousers and lihaf. The lihaf and sirwal MUST share the same base colour. Preserve the reference chest panel, cuff and hem embroidery, and embroidered lower trouser legs.',
+            'Three separate matching pieces: knee-length Omani dishdasha, sirwal trousers and lihaf. The lihaf and sirwal MUST share the same base colour. ${omaniLihafInstructions(answers)} Preserve the reference chest panel, cuff and hem embroidery, and embroidered lower trouser legs.',
         };
   return 'CLOTHING PRODUCT ONLY. $cut Copy garment construction and embroidery placement from the supplied reference, applying chosen fabric and colours. Ignore reference faces, bodies, jewellery, phones, text and backgrounds. No person or mannequin. No jewellery. Photorealistic textile product photography.';
+}
+
+String omaniLihafInstructions(Map<String, String> answers) {
+  final colour = answers['Sirwal and lihaf colour'];
+  return '${colour == null || colour == 'No preference' ? 'Choose a coordinated colour for both sirwal and lihaf.' : 'Both sirwal and lihaf must be $colour, independently of the dishdasha colour.'} '
+      'The Omani lihaf MUST be embroidered, never plain: preserve the reference decorative embroidered border and scattered motifs, with coordinated metallic detailing. Follow the supplied Omani reference images for the three-piece construction and embroidery placement.';
 }

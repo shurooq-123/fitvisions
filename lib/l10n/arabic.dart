@@ -1,5 +1,6 @@
 // Presentation strings; stored database values remain unchanged.
 const arabic = <String, String>{
+  "Sirwal and lihaf colour": "لون السروال واللحاف",
   "Velvet outfit with embroidery and a long train": "زي مخملي مطرّز بذيل طويل",
   "Embroidered flowing dress with matching scarf":
       "مخوّر انسيابي مطرّز مع شيلة متناسقة",

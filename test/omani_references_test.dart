@@ -47,6 +47,16 @@ void main() {
       expect(prompt, contains('Photorealistic'));
     }
   });
+  test('Omani product applies shared trouser and embroidered lihaf colour', () {
+    final prompt = omaniProductInstructions(false, {
+      'Outfit type': traditionalOmaniClothes,
+      'Favourite colour': 'Orange',
+      'Sirwal and lihaf colour': 'Emerald'
+    });
+    expect(prompt, contains('Both sirwal and lihaf must be Emerald'));
+    expect(prompt, contains('independently of the dishdasha colour'));
+    expect(prompt, contains('embroidered, never plain'));
+  });
   test('Fabric and embroidery select appropriate reference', () {
     final ref = selectOmaniMaleReference({
       'Fabric': 'Wool',

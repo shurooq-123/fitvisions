@@ -45,14 +45,6 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
       'Work / formal event',
       'Everyday'
     ],
-    'Skin tone (optional)': [
-      'Prefer not to specify',
-      'Fair',
-      'Light',
-      'Medium',
-      'Tan',
-      'Deep'
-    ],
     'Style': ['Evening', 'Party', 'Soft', 'No preference'],
     'Silhouette': ['Bodycon', 'Sheath', 'Mermaid', 'A-line', 'No preference'],
     'Length': ['Short', 'Midi', 'Long', 'No preference'],
@@ -257,7 +249,6 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
       'Age group': baseQuestions['Age group']!,
       'Occasion': occasions,
       if (gender == 'Male' || gender == 'Female') 'Outfit type': outfitTypes,
-      'Skin tone (optional)': baseQuestions['Skin tone (optional)']!,
     };
 
     if (traditional) {
@@ -278,6 +269,8 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                     ? ['Silk', 'Crepe', 'Chiffon']
                     : omaniFemaleFabrics,
         'Favourite colour': baseQuestions['Favourite colour']!,
+        if (!male && type == traditionalOmaniClothes)
+          'Sirwal and lihaf colour': baseQuestions['Favourite colour']!,
       };
     }
 
@@ -458,7 +451,8 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: AppText(question.key,
                     style: const TextStyle(fontWeight: FontWeight.bold))),
-            if (question.key == 'Favourite colour')
+            if (question.key == 'Favourite colour' ||
+                question.key == 'Sirwal and lihaf colour')
               FavouriteColourStrip(
                 selected: answers[question.key],
                 onChanged: (value) => setState(() {
