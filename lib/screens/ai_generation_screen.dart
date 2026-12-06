@@ -294,6 +294,13 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
             title: widget.avatar ? 'Edit avatar' : 'Edit clothing design',
             nav: false,
             child: Column(children: [
+              if (output != null) ...[
+                ZoomableResult(
+                    key: const ValueKey('editor-image-preview'),
+                    child: Image.memory(output!,
+                        fit: BoxFit.contain, gaplessPlayback: true)),
+                const SizedBox(height: 16),
+              ],
               ...editorFields(),
               ...operationStatus(),
               PrototypeButton('Apply changes',

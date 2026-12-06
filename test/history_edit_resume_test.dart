@@ -30,6 +30,11 @@ void main() {
               return bytes;
             })));
     await tester.pumpAndSettle();
+    final preview = find.byKey(const ValueKey('editor-image-preview'));
+    expect(preview, findsOneWidget);
+    final image = tester.widget<Image>(
+        find.descendant(of: preview, matching: find.byType(Image)));
+    expect((image.image as MemoryImage).bytes, orderedEquals(bytes));
     final dynamic state =
         tester.state(find.byType(AiGenerationScreen, skipOffstage: false));
     state.measures['Waist'].text = '1';
