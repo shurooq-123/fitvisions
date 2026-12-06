@@ -1,9 +1,44 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fitvisions/screens/ai_assistance_screen.dart';
 
+String stylingAnswer() => jsonEncode({
+      'looks': [
+        for (var i = 1; i <= 3; i++)
+          {
+            'cut': 'Cut $i with comfortable hip ease.',
+            'fabric': 'Crepe $i for a fluid drape.',
+            'colours': 'Navy and cream $i'
+          }
+      ]
+    });
 void main() {
+  testWidgets('Five requested FAQ chips send their selected question',
+      (tester) async {
+    String? question;
+    await tester.pumpWidget(
+        MaterialApp(home: AiAssistanceScreen(request: (path, data) async {
+      question = (data['messages'] as List).last['content'] as String;
+      return 'Check the available plans in My Subscription.';
+    })));
+    for (final text in [
+      'How can I create my avatar?',
+      'How can I try on clothes virtually?',
+      'How can I measure my body correctly?',
+      'How can I find my recommended clothing size?',
+      'What subscription plans are available?',
+    ]) {
+      expect(find.text(text), findsOneWidget);
+    }
+    await tester
+        .ensureVisible(find.text('What subscription plans are available?'));
+    await tester.tap(find.text('What subscription plans are available?'));
+    await tester.pumpAndSettle();
+    expect(question, 'What subscription plans are available?');
+  });
+
   testWidgets(
       'Recommendations show generated image with a short caption instead of the long answer',
       (tester) async {
@@ -18,10 +53,11 @@ void main() {
               'Hips': '99'
             },
             clothingContext: 'Blue dress',
-            request: (p, d) async =>
-                'Long recommendation advice about a cream jacket and navy trousers.',
+            request: (p, d) async => stylingAnswer(),
             imageGenerator: (prompt, refs) async {
-              expect(prompt, contains('cream jacket'));
+              expect(prompt, contains('Crepe'));
+              expect(prompt, contains('comfortable hip ease'));
+              expect(prompt, contains('Render the specified cut'));
               expect(prompt, contains('selected Medium skin tone'));
               expect(prompt, contains('photorealistic adult'));
               return image;
@@ -35,15 +71,17 @@ void main() {
     await tester.tap(find.text('Get recommendations'));
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNWidgets(3));
+    for (var i = 1; i <= 3; i++) {
+      expect(
+          find.text('Cut: Cut $i with comfortable hip ease.'), findsOneWidget);
+      expect(find.text('Fabric: Crepe $i for a fluid drape.'), findsOneWidget);
+    }
     expect(find.text('Try on with my measurements'), findsNothing);
     expect(
         find.text(
             'Cuts and colours inspired by your measurements and skin tone.'),
         findsOneWidget);
-    expect(
-        find.text(
-            'Long recommendation advice about a cream jacket and navy trousers.'),
-        findsNothing);
+    expect(find.text(stylingAnswer()), findsNothing);
   });
 
   testWidgets(
@@ -63,7 +101,7 @@ void main() {
             clothingContext: 'Blue dress, Female',
             request: (p, d) async {
               sent = d;
-              return 'A cream jacket and neutral shoes.';
+              return stylingAnswer();
             })));
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
@@ -82,7 +120,9 @@ void main() {
     expect(sent!['measurements']['Shoulders'], '40');
     expect(sent!['measurements']['Waist'], '75');
     expect(sent!['preferences'], contains('Blue dress'));
-    expect(find.text('A cream jacket and neutral shoes.'), findsOneWidget);
+    expect(find.text('Cut: Cut 1 with comfortable hip ease.'), findsOneWidget);
+    expect(find.text('Fabric: Crepe 1 for a fluid drape.'), findsOneWidget);
+    expect(sent!['structuredLooks'], true);
   });
 
   testWidgets('Chat sends context and preserves failed question for retry',

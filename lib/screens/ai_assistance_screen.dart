@@ -1,3 +1,4 @@
+import '../services/recommendation_look.dart';
 import '../widgets/assistant_answer.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../services/avatar_prompt.dart';
@@ -42,6 +43,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
   bool busy = false;
   String? error, recommendation;
   List<Uint8List> recommendationImages = [];
+  List<RecommendationLook> recommendationLooks = [];
   String skinTone = 'No preference';
   AvatarGender? gender;
   bool tryingOn = false;
@@ -70,6 +72,12 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         if (cached != null && widget.clothingContext.isEmpty) {
           final data = jsonDecode(cached) as Map<String, dynamic>;
           recommendation = data['answer'] as String?;
+          try {
+            recommendationLooks =
+                RecommendationLook.parse(recommendation ?? '');
+          } catch (_) {
+            recommendationLooks = [];
+          }
           recommendedAt = data['at'] as String?;
           skinTone = skinTones.contains(data['skinTone'])
               ? data['skinTone'] as String
@@ -162,6 +170,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         if (widget.recommendations) ...{
           'measurements': measurements,
           'skinTone': skinTone,
+          'structuredLooks': true,
           if (gender != null) 'gender': gender!.name,
           if ((widget.referenceImage ?? savedOutfit) != null)
             'image': await AiGenerationService.reference(
@@ -189,16 +198,17 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
               .toList(),
       });
       if (!mounted) return;
+      final looks = widget.recommendations
+          ? RecommendationLook.parse(answer)
+          : <RecommendationLook>[];
       final visuals = <Uint8List>[];
       final imagePaths = <String>[];
       if (widget.recommendations &&
           (widget.request == null || widget.imageGenerator != null)) {
-        final visualAdvice =
-            answer.length > 4000 ? answer.substring(0, 4000) : answer;
         for (var index = 0; index < 3; index++) {
           final visual = await (widget.imageGenerator ??
                   AiGenerationService.generate)(
-              'Create ONE complete clothing look, option ${index + 1} of 3, from this advice: $visualAdvice. Each option should be distinct. Show one photorealistic adult fashion model wearing the complete outfit, with visible face and hands matching the explicitly selected $skinTone skin tone consistently. Do not copy the reference person skin tone. No text or collages. Styling goal: $text. Body measurements in centimetres: ${jsonEncode(measurements)}. Vary the cut and model to suit these proportions as described in the advice; do not only recolour the same design. ${gender == null ? "" : "Saved garment gender category: ${gender!.name}."} User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Preserve the SAME garment category and regional construction as the reference and context: ${widget.clothingContext}. For Omani traditional clothing keep the three-piece dishdasha, sirwal and embroidered lihaf; do not substitute western outfits. Use a different flattering colour palette in each of the 3 options, coordinated with the selected skin tone. Show the full garments without cropping.',
+              'Create ONE complete clothing look, option ${index + 1} of 3, using exactly this option: ${looks[index].imageInstructions}. Render the specified cut, textile texture, weight and drape visibly; do not use the other options. Each option should be distinct. Show one photorealistic adult fashion model wearing the complete outfit, with visible face and hands matching the explicitly selected $skinTone skin tone consistently. Do not copy the reference person skin tone. No text or collages. Styling goal: $text. Body measurements in centimetres: ${jsonEncode(measurements)}. Vary the cut and model to suit these proportions as described in the advice; do not only recolour the same design. ${gender == null ? "" : "Saved garment gender category: ${gender!.name}."} User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Preserve the SAME garment category and regional construction as the reference and context: ${widget.clothingContext}. For Omani traditional clothing keep the three-piece dishdasha, sirwal and embroidered lihaf; do not substitute western outfits. Use a different flattering colour palette in each of the 3 options, coordinated with the selected skin tone. Show the full garments without cropping.',
               [
                 if ((widget.referenceImage ?? savedOutfit) != null)
                   (widget.referenceImage ?? savedOutfit)!
@@ -240,6 +250,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         if (widget.recommendations) {
           recommendation = answer;
           recommendationImages = visuals;
+          recommendationLooks = looks;
         } else {
           messages
             ..add({'role': 'user', 'content': text})
@@ -249,7 +260,10 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
       });
     } catch (e) {
       if (mounted) {
-        setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+        setState(() => error = e
+            .toString()
+            .replaceFirst('Exception: ', '')
+            .replaceFirst('FormatException: ', ''));
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -320,6 +334,11 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
             if (!widget.recommendations && messages.isEmpty)
               Wrap(spacing: 8, children: [
                 for (final q in [
+                  'How can I create my avatar?',
+                  'How can I try on clothes virtually?',
+                  'How can I measure my body correctly?',
+                  'How can I find my recommended clothing size?',
+                  'What subscription plans are available?',
                   'How do I upload clothes?',
                   'How do I edit my avatar?',
                   'Why is AI not connected?',
@@ -386,10 +405,20 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                   padding: const EdgeInsets.only(top: 16),
                   child: recommendationImages.isNotEmpty
                       ? Column(children: [
-                          for (final image in recommendationImages) ...[
+                          for (var index = 0;
+                              index < recommendationImages.length;
+                              index++) ...[
                             ClipRRect(
                                 borderRadius: BorderRadius.circular(20),
-                                child: Image.memory(image)),
+                                child:
+                                    Image.memory(recommendationImages[index])),
+                            if (index < recommendationLooks.length) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                  '${tr('Cut')}: ${recommendationLooks[index].cut}'),
+                              Text(
+                                  '${tr('Fabric')}: ${recommendationLooks[index].fabric}'),
+                            ],
                             const SizedBox(height: 16),
                           ],
                           const SizedBox(height: 8),
@@ -398,7 +427,12 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                               textAlign: TextAlign.center),
                         ])
                       : widget.request != null
-                          ? SelectableText(recommendation!)
+                          ? Column(children: [
+                              for (final look in recommendationLooks) ...[
+                                Text('${tr('Cut')}: ${look.cut}'),
+                                Text('${tr('Fabric')}: ${look.fabric}')
+                              ]
+                            ])
                           : const AppText(
                               'Refresh to see your recommendations as images.')),
             if (messages.isNotEmpty)

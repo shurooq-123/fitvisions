@@ -1,5 +1,14 @@
 // Presentation strings; stored database values remain unchanged.
 const arabic = <String, String>{
+  "How can I create my avatar?": "كيف أنشئ الأفاتار الخاص بي؟",
+  "How can I try on clothes virtually?": "كيف أجرّب الملابس افتراضيًا؟",
+  "How can I measure my body correctly?": "كيف آخذ مقاسات جسمي بشكل صحيح؟",
+  "How can I find my recommended clothing size?":
+      "كيف أعرف مقاس الملابس المقترح لي؟",
+  "What subscription plans are available?": "ما باقات الاشتراك المتوفرة؟",
+  "Cut": "القصّة",
+  "Could not read the styling suggestions. Please retry.":
+      "تعذّر قراءة توصيات القصّات والأقمشة. حاول مجددًا.",
   "How do I choose a subscription plan?": "كيف أختار باقة الاشتراك؟",
   "How do I pay for my subscription?": "كيف أدفع للاشتراك؟",
   "How do I renew my subscription?": "كيف أجدد اشتراكي؟",
