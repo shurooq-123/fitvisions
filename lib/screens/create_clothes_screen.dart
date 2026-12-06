@@ -1,3 +1,4 @@
+import '../services/graduation_design.dart';
 import '../services/app_language.dart';
 import '../services/avatar_prompt.dart';
 import '../constants/app_colors.dart';
@@ -110,6 +111,32 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
   };
 
   String? get occasion => answers['Occasion'];
+  bool get graduation => occasion == 'Graduation' && !traditional;
+  bool get lockedRegional => traditional && !male;
+
+  Map<String, String> get designDetails => {
+        for (final entry in answers.entries)
+          if (questions[entry.key]?.contains(entry.value) == true)
+            entry.key: entry.value,
+        if (graduation) ...{
+          'Sleeves': 'Long sleeves',
+          'Length': 'Long',
+          'Fit': 'Loose',
+          'Details': 'No embroidery',
+        },
+        if (lockedRegional) ...{
+          'Sleeves': 'Long sleeves',
+          'Fabric': answers['Outfit type'] == dhofariClothes
+              ? 'Velvet'
+              : answers['Outfit type'] == mukhawarClothes
+                  ? 'Silk'
+                  : 'Breesam (silk)',
+          'Construction':
+              'Preserve all mandatory regional details from reference',
+        },
+      };
+
+  String get graduationRules => graduationDesignInstructions(designDetails);
 
   String get ageGuidance => switch (answers['Age group']) {
         'Adult (18–29)' => 'Use contemporary styling for a younger adult.',
@@ -142,10 +169,8 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
             traditionalOmaniClothes,
             'Formal suit'
           ],
-        'Work / formal event' || 'Graduation' => [
-            'Formal suit',
-            'Casual outfit'
-          ],
+        'Graduation' => ['Graduation gown'],
+        'Work / formal event' => ['Formal suit', 'Casual outfit'],
         'Birthday' => ['Casual outfit', 'Formal suit'],
         'Everyday' => [traditionalOmaniClothes, 'Casual outfit'],
         _ => [
@@ -255,18 +280,28 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
           'Bisht (optional)': ['No bisht', 'Add bisht'],
           'Dishdasha embroidery': omaniMaleEmbroidery,
         } else ...{
-          'Dress embroidery': omaniFemaleEmbroidery,
+          'Embroidery colour': ['Multicoloured', 'Gold', 'Silver'],
         },
-        'Fabric': male
-            ? omaniMaleFabrics
-            : type == dhofariClothes
-                ? ['Velvet']
-                : type == mukhawarClothes
-                    ? ['Silk', 'Crepe', 'Chiffon']
-                    : omaniFemaleFabrics,
+        if (male) 'Fabric': omaniMaleFabrics,
         'Favourite colour': baseQuestions['Favourite colour']!,
         if (!male && type == traditionalOmaniClothes)
           'Sirwal and lihaf colour': baseQuestions['Favourite colour']!,
+      };
+    }
+
+    if (graduation) {
+      return {
+        ...common,
+        'Gown style': ['Closed academic gown', 'Open academic gown'],
+        'Graduation cap': ['Yes', 'No'],
+        'Graduation brooch': ['Yes', 'No'],
+        'Graduation stole': ['Yes', 'No'],
+        'Fabric': ['Matte crepe', 'Matte polyester'],
+        'Favourite colour': baseQuestions['Favourite colour']!,
+        if (answers['Graduation stole'] == 'Yes')
+          'Stole colour': baseQuestions['Favourite colour']!,
+        if (answers['Graduation brooch'] == 'Yes')
+          'Brooch colour': ['Gold', 'Silver'],
       };
     }
 
@@ -315,7 +350,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
         ])
           key: bridal && key == 'Length'
               ? ['Floor length', 'Chapel train', 'No preference']
-              : baseQuestions[key]!,
+              : occasionOptions(key),
       };
     }
     return {
@@ -351,6 +386,29 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
     };
   }
 
+  List<String> occasionOptions(String key) {
+    if (occasion == 'Work / formal event') {
+      return switch (key) {
+        'Silhouette' => ['Sheath', 'A-line', 'No preference'],
+        'Length' => ['Midi', 'Long', 'No preference'],
+        'Neckline' => ['Round neck', 'V-neck', 'High neck', 'No preference'],
+        'Sleeves' => ['Short sleeves', 'Long sleeves', 'No preference'],
+        'Fabric' => ['Crepe', 'Cotton', 'Cotton blend', 'No preference'],
+        'Details' => ['Minimal', 'No preference'],
+        _ => baseQuestions[key]!,
+      };
+    }
+    if (occasion == 'Everyday') {
+      return switch (key) {
+        'Silhouette' => ['Sheath', 'A-line', 'No preference'],
+        'Fabric' => ['Cotton', 'Linen', 'Crepe', 'No preference'],
+        'Details' => ['Minimal', 'No preference'],
+        _ => baseQuestions[key]!,
+      };
+    }
+    return baseQuestions[key]!;
+  }
+
   void review() {
     if (!formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -372,7 +430,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
               const SizedBox(height: 20),
               if (reviewing) ...[
                 PrototypeButton('Create design', onPressed: () {
-                  final details = Map<String, String>.of(answers);
+                  final details = designDetails;
                   final templates = traditional
                       ? omaniReferencePaths(male, details)
                       : <String>[];
@@ -384,9 +442,8 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                           ? selectOmaniMaleReference(details)
                           : selectOmaniFemaleReference(details))
                       : dressReference;
-                  final graduation = occasion == 'Graduation'
-                      ? 'Include an open academic gown and mortarboard as separate clothing items, without a wearer.'
-                      : '';
+                  final graduationInstructions =
+                      graduation ? graduationRules : '';
                   Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -398,7 +455,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                                 compactDesignResult: true,
                                 dressReference: selectedDress,
                                 outfitDetails: [
-                                  graduation,
+                                  graduationInstructions,
                                   if (traditional) rules,
                                   if (selectedDress != null)
                                     selectedDress.description,
@@ -407,8 +464,8 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                                 preferredColour: answers['Favourite colour'],
                                 prompt:
                                     '${selectedDress == null ? '' : 'The first image is the single selected garment reference: ${selectedDress.description}. Match its cut and details closely while applying the user preferences; output only one outfit. '} '
-                                    '${templates.isEmpty ? '' : 'Reference image 0 shows the Omani garment cut and embroidery. Use the other Omani clothing references to understand how the pieces are worn. Follow the user’s garment, colour and accessory choices. Ignore the reference models’ faces. '} '
-                                    'Create a photorealistic studio product photograph of ONLY the complete outfit, dressed on a realistic headless display mannequin. The mannequin must stop at the neck, with no head, face or human skin. No jewellery. Real fabric texture, realistic stitching, folds and embroidery, not CGI, cartoon or illustration. Show every garment fully, including trousers and scarf when part of the outfit. Preserve the reference cut and embroidery placement. Soft neutral background, no text. Design preferences: ${details.entries.map((e) => '${e.key}: ${e.value}').join('; ')}.',
+                                    '${templates.isEmpty ? '' : 'Reference image 0 shows the Omani garment cut and embroidery. Use the other Omani clothing references to understand how the pieces are worn. Preserve all mandatory Omani construction and embroidery from the reference; only recolour the fabric and embroidery as selected. Do not reinterpret the regional style. Ignore the reference models’ faces. '} '
+                                    'Create a photorealistic studio product photograph of ONLY the complete outfit, dressed on a realistic headless display mannequin. The mannequin must stop at the neck, with no head, face or human skin. ${graduation ? 'No jewellery except the graduation brooch if selected. No embroidery, lace or beading.' : 'No jewellery.'} Real fabric texture, realistic stitching and folds, not CGI, cartoon or illustration. Show every garment fully, including trousers and scarf when part of the outfit. Preserve the reference cut and embroidery placement. Soft neutral background, no text. Design preferences: ${details.entries.map((e) => '${e.key}: ${e.value}').join('; ')}.',
                               )));
                 }),
                 const SizedBox(height: 12),
@@ -425,6 +482,12 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
         key: ValueKey(formRevision),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (graduation)
+            const AppText(
+                'Long sleeves and a loose, long academic gown; no embroidery.'),
+          if (lockedRegional)
+            const AppText(
+                'The regional cut, fabric and embroidery are included automatically from your references. Only colours can be changed.'),
           for (final question in questions.entries) ...[
             Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -533,13 +596,17 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                       answers['Outfit type'] = outfitTypes.single;
                     }
                   }
-                  if (rankedDressReferences(answers).isEmpty) {
+                  if (traditional ||
+                      graduation ||
+                      rankedDressReferences(answers).isEmpty) {
                     dressReference = null;
                   }
                   if (question.key == 'Gender / clothing style' ||
                       question.key == 'Outfit type' ||
                       question.key == 'Age group' ||
-                      question.key == 'Occasion') {
+                      question.key == 'Occasion' ||
+                      question.key == 'Graduation stole' ||
+                      question.key == 'Graduation brooch') {
                     final valid = questions;
                     answers.removeWhere((key, value) =>
                         !valid.containsKey(key) ||
@@ -570,6 +637,12 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
 
   Widget summary() =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (graduation)
+          const AppText(
+              'Long sleeves and a loose, long academic gown; no embroidery.'),
+        if (lockedRegional)
+          const AppText(
+              'The regional cut, fabric and embroidery are included automatically from your references. Only colours can be changed.'),
         for (final question in questions.keys)
           Padding(
               padding: const EdgeInsets.only(bottom: 14),

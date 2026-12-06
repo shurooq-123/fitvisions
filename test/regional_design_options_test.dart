@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fitvisions/screens/create_clothes_screen.dart';
+import 'package:fitvisions/screens/ai_generation_screen.dart';
+import 'package:fitvisions/services/omani_outfit.dart';
+import 'package:fitvisions/services/graduation_design.dart';
+
+void main() {
+  testWidgets(
+      'Omani and Dhofari details are automatic and switching clears graduation extras',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: CreateClothesScreen()));
+    Future<void> select(String key, String value) async {
+      final f = find.byKey(ValueKey(key));
+      await tester.ensureVisible(f);
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(value).last);
+      await tester.pumpAndSettle();
+    }
+
+    await select('Gender / clothing style', 'Female');
+    await select('Age group', 'Adult (18–29)');
+    await select('Occasion', 'Graduation');
+    await select('Outfit type', 'Graduation dress');
+    await select('Graduation cap', 'Yes');
+    await select('Graduation brooch', 'Yes');
+    await select('Brooch colour', 'Silver');
+    await select('Outfit type', traditionalOmaniClothes);
+    for (final field in [
+      'Fabric',
+      'Dress embroidery',
+      'Sleeves',
+      'Length',
+      'Graduation cap',
+      'Brooch colour'
+    ]) {
+      expect(find.byKey(ValueKey(field)), findsNothing);
+    }
+    await select('Embroidery colour', 'Gold');
+    await select('Favourite colour', 'Black');
+    await select('Sirwal and lihaf colour', 'Black');
+    final dynamic state = tester.state(find.byType(CreateClothesScreen));
+    expect(state.designDetails['Graduation cap'], isNull);
+    expect(state.designDetails['Fabric'], 'Breesam (silk)');
+    await select('Outfit type', dhofariClothes);
+    expect(state.designDetails['Fabric'], 'Velvet');
+    expect(find.byKey(const ValueKey('Sirwal and lihaf colour')), findsNothing);
+    await tester.ensureVisible(find.text('Review design'));
+    await tester.tap(find.text('Review design'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Create design'));
+    await tester.tap(find.text('Create design'));
+    await tester.pumpAndSettle();
+    final screen =
+        tester.widget<AiGenerationScreen>(find.byType(AiGenerationScreen));
+    expect(screen.outfitDetails, contains('long rear train'));
+    expect(screen.outfitDetails, contains('gold thread'));
+    expect(screen.prompt, isNot(contains('Graduation cap: Yes')));
+    expect(screen.outfitDetails, isNot(contains('ACADEMIC')));
+    expect(screen.dressReference!.asset, contains('dhofari_reference'));
+  });
+  test(
+      'Graduation without selected extras excludes them and always keeps long sleeves',
+      () {
+    final rules = graduationDesignInstructions({});
+    expect(rules, contains('full-length long sleeves'));
+    expect(rules, contains('NO embroidery'));
+    expect(rules, contains('No mortarboard'));
+    expect(rules, contains('No brooch'));
+  });
+}

@@ -18,10 +18,23 @@ void main() {
       await tester.tap(find.text(entry.value).last);
       await tester.pumpAndSettle();
     }
-    final style = find.widgetWithText(OutlinedButton, 'No preference');
-    await tester.ensureVisible(style);
-    await tester.tap(style);
-    await tester.pumpAndSettle();
+    for (final entry in {
+      'Gown style': 'Closed academic gown',
+      'Graduation cap': 'Yes',
+      'Graduation brooch': 'No',
+      'Graduation stole': 'No',
+      'Fabric': 'Matte crepe',
+      'Favourite colour': 'Black',
+    }.entries) {
+      final field = find.byKey(ValueKey(entry.key));
+      await tester.ensureVisible(field);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(entry.value).last);
+      await tester.pumpAndSettle();
+    }
+    expect(find.byKey(const ValueKey('Sleeves')), findsNothing);
+    expect(find.byKey(const ValueKey('Details')), findsNothing);
     for (final action in ['Review design', 'Edit choices']) {
       final button = find.text(action);
       await tester.ensureVisible(button);

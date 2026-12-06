@@ -229,7 +229,13 @@ String omaniProductInstructions(bool male, Map<String, String> answers) {
           _ =>
             'Three separate matching pieces: knee-length Omani dishdasha, sirwal trousers and lihaf. The lihaf and sirwal MUST share the same base colour. ${omaniLihafInstructions(answers)} Preserve the reference chest panel, cuff and hem embroidery, and embroidered lower trouser legs.',
         };
-  return 'CLOTHING PRODUCT ONLY. $cut Copy garment construction and embroidery placement from the supplied reference, applying chosen fabric and colours. Ignore reference faces, bodies, jewellery, phones, text and backgrounds. Display the complete outfit on a realistic headless mannequin, cropped at the neck with no head or face. No real person. No jewellery. Photorealistic textile product photography.';
+  final embroideryColour = answers['Embroidery colour'];
+  final threadRules = embroideryColour == 'Gold'
+      ? 'Use gold thread for all embroidery, keeping the exact reference motifs and density.'
+      : embroideryColour == 'Silver'
+          ? 'Use silver thread for all embroidery, keeping the exact reference motifs and density.'
+          : 'Use coordinated multicoloured embroidery threads, keeping the exact reference motifs and density.';
+  return 'CLOTHING PRODUCT ONLY. $cut ${male ? '' : threadRules} MANDATORY REGIONAL IDENTITY: follow the supplied Omani reference, not a generic South Asian outfit. Do not substitute a Pakistani shalwar kameez, Indian kurta, sari, lehenga or anarkali. Do not add their collars, cuts, trouser shape or scarf draping. ${male ? '' : answers['Outfit type'] == traditionalOmaniClothes ? 'Preserve the rectangular elongated embroidered chest panel, knee-length hem, fitted embroidered sirwal ankles and embroidered lihaf with its reference drape.' : answers['Outfit type'] == dhofariClothes ? 'Preserve the loose velvet body, shorter front and visible long rear train.' : 'Preserve the long flowing mukhawar and matching scarf.'} Copy garment construction and embroidery placement from the supplied reference, ${male ? 'applying the selected fabric and colours.' : 'preserving the reference textile and changing only the selected fabric and embroidery colours.'} Mandatory embroidery is always present; never simplify or remove it. Ignore reference faces, bodies, jewellery, phones, text and backgrounds. Display the complete outfit on a realistic headless mannequin, cropped at the neck with no head or face. No real person. No jewellery. Photorealistic textile product photography.';
 }
 
 String omaniLihafInstructions(Map<String, String> answers) {

@@ -1,5 +1,22 @@
 // Presentation strings; stored database values remain unchanged.
 const arabic = <String, String>{
+  "Embroidery colour": "لون التطريز",
+  "Multicoloured": "ملون",
+  "Graduation gown": "روب التخرج",
+  "Gown style": "شكل روب التخرج",
+  "Closed academic gown": "روب تخرج مغلق",
+  "Open academic gown": "روب تخرج مفتوح",
+  "Graduation cap": "قبعة التخرج",
+  "Graduation brooch": "بروش التخرج",
+  "Graduation stole": "وشاح التخرج",
+  "Stole colour": "لون وشاح التخرج",
+  "Brooch colour": "لون البروش",
+  "Matte crepe": "كريب مطفي",
+  "Matte polyester": "بوليستر مطفي",
+  "Long sleeves and a loose, long academic gown; no embroidery.":
+      "روب تخرج طويل وواسع بأكمام طويلة، بدون تطريز.",
+  "The regional cut, fabric and embroidery are included automatically from your references. Only colours can be changed.":
+      "القصّة والقماش والتطريز ثابتة تلقائيًا وفق مراجعك؛ يمكن تغيير الألوان فقط.",
   "How can I create my avatar?": "كيف أنشئ الأفاتار الخاص بي؟",
   "How can I try on clothes virtually?": "كيف أجرّب الملابس افتراضيًا؟",
   "How can I measure my body correctly?": "كيف آخذ مقاسات جسمي بشكل صحيح؟",

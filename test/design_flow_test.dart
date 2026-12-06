@@ -258,8 +258,7 @@ void main() {
     expect(woman, contains('separate visible sirwal'));
     expect(woman, contains('lihaf on the head'));
     expect(omaniReferencePaths(false, const {}), isEmpty);
-    expect(omaniReferencePaths(true, const {}),
-        ['images/omani_male_worn.jpg']);
+    expect(omaniReferencePaths(true, const {}), ['images/omani_male_worn.jpg']);
   });
 
   testWidgets('graduation keeps the dress under the cap and gown',
@@ -278,20 +277,27 @@ void main() {
     await select('Age group', 'Adult (18–29)');
     await select('Occasion', 'Graduation');
     await select('Outfit type', 'Graduation dress');
-    await tapVisible(tester, 'No preference');
-    await select('Silhouette', 'A-line');
-    await select('Length', 'Midi');
+    await select('Gown style', 'Open academic gown');
+    await select('Graduation cap', 'Yes');
+    await select('Graduation brooch', 'Yes');
+    await select('Brooch colour', 'Silver');
+    await select('Graduation stole', 'No');
+    await select('Fabric', 'Matte crepe');
+    await select('Favourite colour', 'Black');
     await tapVisible(tester, 'Review design');
     expect(find.text('Generate a preview of your outfit.'), findsNothing);
     await tapVisible(tester, 'Create design');
     final screen =
         tester.widget<AiGenerationScreen>(find.byType(AiGenerationScreen));
-    expect(screen.outfitDetails, contains('mortarboard as separate clothing items'));
+    expect(screen.outfitDetails,
+        contains('mortarboard with tassel displayed separately'));
     expect(screen.prompt, contains('ONLY the complete outfit'));
     expect(screen.prompt, contains('realistic headless display mannequin'));
     expect(screen.personalPhoto, isNull);
-    expect(screen.prompt, contains('Silhouette: A-line'));
-    expect(screen.prompt, contains('Length: Midi'));
+    expect(screen.prompt, contains('Sleeves: Long sleeves'));
+    expect(screen.prompt, contains('Length: Long'));
+    expect(screen.outfitDetails, contains('NO embroidery'));
+    expect(screen.outfitDetails, contains('one Silver graduation brooch'));
   });
   test(
       'avatar is a CGI character with measured proportions and optional references',
@@ -312,5 +318,3 @@ void main() {
     expect(validMeasurements({'Height': 'NaN'}), isFalse);
   });
 }
-
-
