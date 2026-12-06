@@ -24,6 +24,7 @@ void main() {
               expect(prompt, contains('cream jacket'));
               return image;
             })));
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Medium').last);
@@ -33,7 +34,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNWidgets(3));
     expect(find.text('Try on with my measurements'), findsNothing);
-    expect(find.text('Looks inspired by your measurements and preferences.'),
+    expect(
+        find.text(
+            'Cuts and colours inspired by your measurements and skin tone.'),
         findsOneWidget);
     expect(
         find.text(
@@ -61,6 +64,7 @@ void main() {
               return 'A cream jacket and neutral shoes.';
             })));
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Deep').last);
@@ -68,7 +72,12 @@ void main() {
     await tester.ensureVisible(find.text('Get recommendations'));
     await tester.tap(find.text('Get recommendations'));
     await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Gender'), findsNothing);
+    expect(find.text('Waist: 75 cm'), findsOneWidget);
     expect(sent!['skinTone'], 'Deep');
+    expect(sent!['preferences'], contains('distinct cuts'));
+    expect(sent!['measurements']['Shoulders'], '40');
     expect(sent!['measurements']['Waist'], '75');
     expect(sent!['preferences'], contains('Blue dress'));
     expect(find.text('A cream jacket and neutral shoes.'), findsOneWidget);
@@ -108,6 +117,7 @@ void main() {
               calls++;
               return 'Advice';
             })));
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
     await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Medium').last);
@@ -116,7 +126,9 @@ void main() {
     await tester.tap(find.text('Get recommendations'));
     await tester.pumpAndSettle();
     expect(calls, 0);
-    expect(find.text('Enter valid measurements and your preferences.'),
-        findsOneWidget);
+    expect(
+        find.text(
+            'Save valid measurements in Generate Avatar before requesting recommendations.'),
+        findsWidgets);
   });
 }

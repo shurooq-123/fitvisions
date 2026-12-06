@@ -1,5 +1,11 @@
 // Presentation strings; stored database values remain unchanged.
 const arabic = <String, String>{
+  "Cuts and colours inspired by your measurements and skin tone.":
+      "قصّات وألوان مستوحاة من مقاساتك ولون بشرتك.",
+  "Save valid measurements in Generate Avatar before requesting recommendations.":
+      "احفظي مقاسات صحيحة في إنشاء الأفاتار قبل طلب التوصيات.",
+  "Could not load saved measurements. Please reopen this page to retry.":
+      "تعذّر تحميل المقاسات المحفوظة. أعد فتح الصفحة للمحاولة مجددًا.",
   "Skin tone": "لون البشرة",
   "Please select your skin tone.": "يرجى اختيار لون البشرة.",
   "Please upload a clear photo of one face.":

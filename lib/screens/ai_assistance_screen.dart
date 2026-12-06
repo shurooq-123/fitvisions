@@ -70,15 +70,9 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
           final data = jsonDecode(cached) as Map<String, dynamic>;
           recommendation = data['answer'] as String?;
           recommendedAt = data['at'] as String?;
-          input.text = data['preferences'] as String? ?? '';
           skinTone = skinTones.contains(data['skinTone'])
               ? data['skinTone'] as String
               : 'No preference';
-          gender = data['gender'] == 'male'
-              ? AvatarGender.male
-              : data['gender'] == 'female'
-                  ? AvatarGender.female
-                  : null;
           for (final path in (data['imagePaths'] as List? ?? const [])) {
             final file = File(path as String);
             if (await file.exists()) {
@@ -98,17 +92,6 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
               : data['gender'] == 'female'
                   ? AvatarGender.female
                   : null;
-          final clothingPath = data['clothImagePath'];
-          if (clothingPath is String && clothingPath.isNotEmpty) {
-            if (clothingPath.startsWith('gs://') ||
-                clothingPath.startsWith('https://')) {
-              savedOutfit = await FirebaseStorage.instance
-                  .refFromURL(clothingPath)
-                  .getData(10 * 1024 * 1024);
-            } else if (await File(clothingPath).exists()) {
-              savedOutfit = await File(clothingPath).readAsBytes();
-            }
-          }
 
           measurements = {
             for (final e in {
@@ -120,10 +103,22 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
             }.entries)
               e.key: '${data[e.value] ?? ''}'
           };
+          final clothingPath = data['clothImagePath'];
+          if (clothingPath is String && clothingPath.isNotEmpty) {
+            if (clothingPath.startsWith('gs://') ||
+                clothingPath.startsWith('https://')) {
+              savedOutfit = await FirebaseStorage.instance
+                  .refFromURL(clothingPath)
+                  .getData(10 * 1024 * 1024);
+            } else if (await File(clothingPath).exists()) {
+              savedOutfit = await File(clothingPath).readAsBytes();
+            }
+          }
         }
       }
     } catch (_) {
-      error = 'Could not load saved preferences. You can enter them below.';
+      error =
+          'Could not load saved measurements. Please reopen this page to retry.';
     } finally {
       if (mounted) setState(() => loadingProfile = false);
     }
@@ -136,18 +131,18 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
   }
 
   Future<void> send() async {
-    if (busy) return;
+    if (busy || loadingProfile) return;
     if (widget.recommendations && !skinTones.contains(skinTone)) {
       setState(() => error = 'Please select your skin tone.');
       return;
     }
-    final text = input.text.trim().isEmpty && widget.recommendations
-        ? 'Suggest three colour variations within the same clothing category.'
+    final text = widget.recommendations
+        ? 'Recommend three distinct cuts and clothing styles suited to my supplied body measurements, each with a different colour palette suited to my selected skin tone.'
         : input.text.trim();
     if (text.isEmpty ||
         (widget.recommendations && !validAvatarMeasurements(measurements))) {
       setState(() => error = widget.recommendations
-          ? 'Enter valid measurements and your preferences.'
+          ? 'Save valid measurements in Generate Avatar before requesting recommendations.'
           : 'Enter your question.');
       return;
     }
@@ -202,7 +197,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         for (var index = 0; index < 3; index++) {
           final visual = await (widget.imageGenerator ??
                   AiGenerationService.generate)(
-              'Create ONE complete clothing look, option ${index + 1} of 3, from this advice: $visualAdvice. Each option should be distinct. Show only one outfit in clean product photography, no people, faces, text or collages. User preferences: $text. Gender category: ${gender?.name ?? "as specified in preferences"}. User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Preserve the SAME garment category and regional construction as the reference and context: ${widget.clothingContext}. For Omani traditional clothing keep the three-piece dishdasha, sirwal and embroidered lihaf; do not substitute western outfits. Use a different flattering colour palette in each of the 3 options, coordinated with the selected skin tone. Show the full garments without cropping.',
+              'Create ONE complete clothing look, option ${index + 1} of 3, from this advice: $visualAdvice. Each option should be distinct. Show only one outfit in clean product photography, no people, faces, text or collages. Styling goal: $text. Body measurements in centimetres: ${jsonEncode(measurements)}. Vary the cut and model to suit these proportions as described in the advice; do not only recolour the same design. ${gender == null ? "" : "Saved garment gender category: ${gender!.name}."} User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Preserve the SAME garment category and regional construction as the reference and context: ${widget.clothingContext}. For Omani traditional clothing keep the three-piece dishdasha, sirwal and embroidered lihaf; do not substitute western outfits. Use a different flattering colour palette in each of the 3 options, coordinated with the selected skin tone. Show the full garments without cropping.',
               [
                 if ((widget.referenceImage ?? savedOutfit) != null)
                   (widget.referenceImage ?? savedOutfit)!
@@ -233,7 +228,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                 'skinTone': skinTone,
                 'gender': gender?.name,
                 'at': recommendedAt,
-                'preferences': input.text.trim()
+                'measurements': measurements
               }));
         } catch (_) {
           /* The generated answer remains available in this session. */
@@ -277,24 +272,30 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                   'Ask about uploading clothes, virtual fitting or using FitVisions.'),
             if (loadingProfile) const LinearProgressIndicator(),
             if (widget.recommendations) ...[
-              DropdownButtonFormField<AvatarGender>(
-                key: ValueKey(gender),
-                initialValue: gender,
-                decoration: InputDecoration(labelText: tr('Gender')),
-                items: [
-                  for (final g in AvatarGender.values)
-                    DropdownMenuItem(
-                        value: g,
-                        child: AppText(
-                            g == AvatarGender.female ? 'Female' : 'Male'))
-                ],
-                onChanged: busy || tryingOn
-                    ? null
-                    : (v) => setState(() {
-                          gender = v;
-                          recommendationImages = [];
-                          recommendation = null;
-                        }),
+              PrototypePanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const AppText('Your measurements',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 12, runSpacing: 8, children: [
+                      for (final key in [
+                        'Height',
+                        'Chest',
+                        'Waist',
+                        'Hips',
+                        'Shoulders'
+                      ])
+                        if (measurements[key]?.isNotEmpty == true)
+                          Text('${tr(key)}: ${measurements[key]} ${tr('cm')}'),
+                    ]),
+                    if (!loadingProfile &&
+                        !validAvatarMeasurements(measurements))
+                      const AppText(
+                          'Save valid measurements in Generate Avatar before requesting recommendations.'),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
@@ -348,16 +349,14 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                                     fontWeight: FontWeight.bold)),
                             SelectableText(message['content']!)
                           ]))),
-            TextField(
-                controller: input,
-                enabled: !busy,
-                maxLength: widget.recommendations ? 500 : 2000,
-                minLines: 2,
-                maxLines: 4,
-                decoration: InputDecoration(
-                    labelText: tr(widget.recommendations
-                        ? 'Clothing and colour preferences'
-                        : 'Your question'))),
+            if (!widget.recommendations)
+              TextField(
+                  controller: input,
+                  enabled: !busy,
+                  maxLength: 2000,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: InputDecoration(labelText: tr('Your question'))),
             PrototypeButton(
                 widget.recommendations ? 'Get recommendations' : 'Send',
                 onPressed: busy || tryingOn || loadingProfile ? null : send),
@@ -385,7 +384,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                           ],
                           const SizedBox(height: 8),
                           const AppText(
-                              'Looks inspired by your measurements and preferences.',
+                              'Cuts and colours inspired by your measurements and skin tone.',
                               textAlign: TextAlign.center),
                         ])
                       : widget.request != null
