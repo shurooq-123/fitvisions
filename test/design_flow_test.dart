@@ -185,8 +185,7 @@ void main() {
     await select('Gender / clothing style', 'Female');
     expect(find.text('Neckline'), findsOneWidget);
     expect(find.text('Activity'), findsNothing);
-    await select('Skin tone (optional)', 'Fair');
-    expect(find.text('Fair'), findsOneWidget);
+    expect(find.text('Skin tone (optional)'), findsNothing);
   });
   testWidgets('measurement explanation stays hidden until tap', (tester) async {
     await tester.pumpWidget(
@@ -239,12 +238,7 @@ void main() {
         findsOneWidget);
     expect(find.byKey(const ValueKey('Silhouette')), findsNothing);
     expect(find.byKey(const ValueKey('Outfit preference')), findsNothing);
-    final photo = find.text('Personal photo (optional)');
-    await tester.ensureVisible(photo);
-    expect(
-        tester.getTopLeft(photo).dy,
-        greaterThan(
-            tester.getTopLeft(find.byKey(const ValueKey('Fabric'))).dy));
+    expect(find.text('Personal photo (optional)'), findsNothing);
     expect(find.textContaining('Additional wishes'), findsNothing);
   });
 
@@ -294,7 +288,7 @@ void main() {
         tester.widget<AiGenerationScreen>(find.byType(AiGenerationScreen));
     expect(screen.outfitDetails, contains('mortarboard as separate clothing items'));
     expect(screen.prompt, contains('ONLY the complete outfit'));
-    expect(screen.prompt, contains('No avatar, human'));
+    expect(screen.prompt, contains('realistic headless display mannequin'));
     expect(screen.personalPhoto, isNull);
     expect(screen.prompt, contains('Silhouette: A-line'));
     expect(screen.prompt, contains('Length: Midi'));

@@ -1,6 +1,5 @@
-import 'ai_generation_screen.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../services/avatar_prompt.dart';
-import '../services/app_data_service.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/foundation.dart';
@@ -13,7 +12,6 @@ import '../services/app_language.dart';
 import '../services/ai_generation_service.dart';
 import '../services/body_size_presets.dart';
 import '../widgets/prototype_ui.dart';
-import '../widgets/measurement_guide.dart';
 
 class AiAssistanceScreen extends StatefulWidget {
   const AiAssistanceScreen(
@@ -46,14 +44,8 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
   String skinTone = 'No preference';
   AvatarGender? gender;
   bool tryingOn = false;
-  static const skinTones = [
-    'No preference',
-    'Fair',
-    'Light',
-    'Medium',
-    'Tan',
-    'Deep'
-  ];
+  Uint8List? savedOutfit;
+  static const skinTones = ['Fair', 'Light', 'Medium', 'Tan', 'Deep'];
   String? owner, recommendedAt;
   bool loadingProfile = false;
   @override
@@ -101,6 +93,23 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
               .get();
           if (!mounted) return;
           final data = doc.data() ?? {};
+          gender ??= data['gender'] == 'male'
+              ? AvatarGender.male
+              : data['gender'] == 'female'
+                  ? AvatarGender.female
+                  : null;
+          final clothingPath = data['clothImagePath'];
+          if (clothingPath is String && clothingPath.isNotEmpty) {
+            if (clothingPath.startsWith('gs://') ||
+                clothingPath.startsWith('https://')) {
+              savedOutfit = await FirebaseStorage.instance
+                  .refFromURL(clothingPath)
+                  .getData(10 * 1024 * 1024);
+            } else if (await File(clothingPath).exists()) {
+              savedOutfit = await File(clothingPath).readAsBytes();
+            }
+          }
+
           measurements = {
             for (final e in {
               'Height': 'height',
@@ -128,8 +137,12 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
 
   Future<void> send() async {
     if (busy) return;
-    final text = input.text.trim().isEmpty && widget.clothingContext.isNotEmpty
-        ? 'Suggest complementary clothing, colours and styles.'
+    if (widget.recommendations && !skinTones.contains(skinTone)) {
+      setState(() => error = 'Please select your skin tone.');
+      return;
+    }
+    final text = input.text.trim().isEmpty && widget.recommendations
+        ? 'Suggest three colour variations within the same clothing category.'
         : input.text.trim();
     if (text.isEmpty ||
         (widget.recommendations && !validAvatarMeasurements(measurements))) {
@@ -154,9 +167,9 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
           'measurements': measurements,
           'skinTone': skinTone,
           if (gender != null) 'gender': gender!.name,
-          if (widget.referenceImage != null)
-            'image':
-                await AiGenerationService.reference(widget.referenceImage!),
+          if ((widget.referenceImage ?? savedOutfit) != null)
+            'image': await AiGenerationService.reference(
+                (widget.referenceImage ?? savedOutfit)!),
           'preferences': (widget.clothingContext.isEmpty
                   ? text
                   : '${widget.clothingContext}. $text')
@@ -189,8 +202,11 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         for (var index = 0; index < 3; index++) {
           final visual = await (widget.imageGenerator ??
                   AiGenerationService.generate)(
-              'Create ONE complete clothing look, option ${index + 1} of 3, from this advice: $visualAdvice. Each option should be distinct. Show only one outfit in clean product photography, no people, faces, text or collages. User preferences: $text. Gender category: ${gender?.name ?? "as specified in preferences"}. User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Warm white studio backdrop. Show the full garments without cropping.',
-              const []);
+              'Create ONE complete clothing look, option ${index + 1} of 3, from this advice: $visualAdvice. Each option should be distinct. Show only one outfit in clean product photography, no people, faces, text or collages. User preferences: $text. Gender category: ${gender?.name ?? "as specified in preferences"}. User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Preserve the SAME garment category and regional construction as the reference and context: ${widget.clothingContext}. For Omani traditional clothing keep the three-piece dishdasha, sirwal and embroidered lihaf; do not substitute western outfits. Use a different flattering colour palette in each of the 3 options, coordinated with the selected skin tone. Show the full garments without cropping.',
+              [
+                if ((widget.referenceImage ?? savedOutfit) != null)
+                  (widget.referenceImage ?? savedOutfit)!
+              ]);
           if (!mounted) return;
           visuals.add(visual);
           if (owner != null) {
@@ -244,54 +260,6 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
     }
   }
 
-  Future<void> tryRecommendation(Uint8List image) async {
-    if (busy || tryingOn) return;
-    if (!validAvatarMeasurements(measurements) || gender == null) {
-      setState(() => error = gender == null
-          ? 'Select Female or Male.'
-          : 'Enter valid measurements and your preferences.');
-      return;
-    }
-    final selectedMeasurements = Map<String, String>.of(measurements);
-    final selectedGender = gender!;
-    setState(() {
-      tryingOn = true;
-      error = null;
-    });
-    try {
-      final dir = await getTemporaryDirectory();
-      final file = File(
-          '${dir.path}/recommended_try_on_${DateTime.now().microsecondsSinceEpoch}.png');
-      await file.writeAsBytes(image);
-      final path = await AppDataService.saveImage(file.path, 'cloth');
-      if (!mounted) return;
-      await Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (_) => AiGenerationScreen(
-                    title: 'Generate Avatar',
-                    avatar: true,
-                    measuredBodyReference: true,
-                    autoGenerate: true,
-                    measurements: selectedMeasurements,
-                    avatarGender: selectedGender,
-                    photos: [path],
-                    clothingPhoto: path,
-                    outfitDetails:
-                        'Selected recommended outfit. Skin tone preference: $skinTone.',
-                    prompt: avatarPrompt(selectedMeasurements,
-                        clothing: true, person: false),
-                  )));
-    } catch (_) {
-      if (mounted) {
-        setState(
-            () => error = 'Could not open the selected outfit. Try again.');
-      }
-    } finally {
-      if (mounted) setState(() => tryingOn = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) => AppLanguage.observe(
       context,
@@ -304,22 +272,10 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
           nav: false,
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            AppText(widget.recommendations
-                ? 'Your measurements and preferences are sent to Cloudflare AI when you request recommendations. Sizes are suggestions; check the brand chart.'
-                : 'Ask about uploading clothes, virtual fitting or using FitVisions. Your messages are sent to Cloudflare AI. Do not enter passwords or payment details.'),
-            const SizedBox(height: 16),
-            if (widget.referenceImage != null)
+            if (!widget.recommendations)
               const AppText(
-                  'The displayed outfit image is sent to AI when you request suggestions.'),
+                  'Ask about uploading clothes, virtual fitting or using FitVisions.'),
             if (loadingProfile) const LinearProgressIndicator(),
-            if (widget.clothingContext.isNotEmpty) Text(widget.clothingContext),
-            if (widget.recommendations && !loadingProfile)
-              AbsorbPointer(
-                  absorbing: busy || tryingOn,
-                  child: BodyMeasurements(
-                      initialValues: measurements,
-                      avatarSizing: true,
-                      onChanged: (v) => measurements = v)),
             if (widget.recommendations) ...[
               DropdownButtonFormField<AvatarGender>(
                 key: ValueKey(gender),
@@ -343,9 +299,8 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: ValueKey(skinTone),
-                initialValue: skinTone,
-                decoration:
-                    InputDecoration(labelText: tr('Skin tone (optional)')),
+                initialValue: skinTones.contains(skinTone) ? skinTone : null,
+                decoration: InputDecoration(labelText: tr('Skin tone')),
                 items: [
                   for (final tone in skinTones)
                     DropdownMenuItem(value: tone, child: AppText(tone))
@@ -426,10 +381,6 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                             ClipRRect(
                                 borderRadius: BorderRadius.circular(20),
                                 child: Image.memory(image)),
-                            PrototypeButton('Try on with my measurements',
-                                onPressed: busy || tryingOn
-                                    ? null
-                                    : () => tryRecommendation(image)),
                             const SizedBox(height: 16),
                           ],
                           const SizedBox(height: 8),

@@ -1,10 +1,7 @@
-import 'photo_editor_screen.dart';
 import '../services/app_language.dart';
 import '../services/avatar_prompt.dart';
 import '../constants/app_colors.dart';
 import 'package:flutter/material.dart';
-import 'dart:io';
-import 'package:image_picker/image_picker.dart';
 import '../widgets/prototype_ui.dart';
 import 'ai_generation_screen.dart';
 import '../services/dress_reference.dart';
@@ -21,7 +18,6 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
   final formKey = GlobalKey<FormState>();
   final answers = <String, String>{};
   bool reviewing = false;
-  String? facePhoto;
   DressReference? dressReference;
   int formRevision = 0;
   bool get male => answers['Gender / clothing style'] == 'Male';
@@ -355,23 +351,6 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
     };
   }
 
-  Future<void> pickFace(ImageSource source) async {
-    try {
-      final photo = await ImagePicker().pickImage(
-          source: source, maxWidth: 1200, maxHeight: 1200, imageQuality: 90);
-      if (photo == null || !mounted) return;
-      final edited = await editPhoto(context, photo.path);
-      if (edited == null || !mounted) return;
-      setState(() => facePhoto = edited);
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: AppText(
-                'Could not open photos. Check permissions and try again.')));
-      }
-    }
-  }
-
   void review() {
     if (!formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -429,7 +408,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                                 prompt:
                                     '${selectedDress == null ? '' : 'The first image is the single selected garment reference: ${selectedDress.description}. Match its cut and details closely while applying the user preferences; output only one outfit. '} '
                                     '${templates.isEmpty ? '' : 'Reference image 0 shows the Omani garment cut and embroidery. Use the other Omani clothing references to understand how the pieces are worn. Follow the user’s garment, colour and accessory choices. Ignore the reference models’ faces. '} '
-                                    'Create a photorealistic studio product photograph of ONLY the complete outfit, arranged neatly as a flat lay. No avatar, human, face, skin, mannequin, hands or jewellery. Real fabric texture, realistic stitching, folds and embroidery, not CGI, cartoon or illustration. Show every garment fully, including trousers and scarf when part of the outfit. Preserve the reference cut and embroidery placement. Soft neutral background, no text. Design preferences: ${details.entries.map((e) => '${e.key}: ${e.value}').join('; ')}.',
+                                    'Create a photorealistic studio product photograph of ONLY the complete outfit, dressed on a realistic headless display mannequin. The mannequin must stop at the neck, with no head, face or human skin. No jewellery. Real fabric texture, realistic stitching, folds and embroidery, not CGI, cartoon or illustration. Show every garment fully, including trousers and scarf when part of the outfit. Preserve the reference cut and embroidery placement. Soft neutral background, no text. Design preferences: ${details.entries.map((e) => '${e.key}: ${e.value}').join('; ')}.',
                               )));
                 }),
                 const SizedBox(height: 12),
@@ -586,29 +565,6 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                           : 'Below-knee dress, sirwal trousers and lihaf shawl'),
             const SizedBox(height: 18),
           ],
-          PrototypePanel(
-              child: Column(children: [
-            const AppText('Personal photo (optional)',
-                style: TextStyle(fontWeight: FontWeight.bold)),
-            const AppText(
-                'Add your face to the outfit preview. Without a photo, the face has no features.',
-                textAlign: TextAlign.center),
-            Wrap(alignment: WrapAlignment.center, children: [
-              TextButton.icon(
-                  onPressed: () => pickFace(ImageSource.gallery),
-                  icon: const Icon(Icons.photo_library),
-                  label: const AppText('Gallery')),
-            ]),
-            if (facePhoto != null) ...[
-              Image.file(File(facePhoto!), height: 150),
-              const AppText('Your selected photo is sent to Cloudflare AI.',
-                  textAlign: TextAlign.center),
-              TextButton(
-                  onPressed: () => setState(() => facePhoto = null),
-                  child: const AppText('Remove face photo')),
-            ],
-            const SizedBox(height: 16),
-          ])),
         ],
       ));
 

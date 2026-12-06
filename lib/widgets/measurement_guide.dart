@@ -146,19 +146,8 @@ String suggestedSize(Map<String, String> measurements) {
   return 'Outside this example chart: check extended or custom sizes. Keep your actual measurements.';
 }
 
-bool validMeasurements(Map<String, String> values) {
-  for (final entry in {
-    'Height': 250,
-    'Weight': 400,
-    'Chest': 300,
-    'Waist': 300,
-    'Hips': 300
-  }.entries) {
-    final v = double.tryParse(values[entry.key] ?? '');
-    if (v == null || !v.isFinite || v <= 0 || v > entry.value) return false;
-  }
-  return true;
-}
+bool validMeasurements(Map<String, String> values) =>
+    validAvatarMeasurements(values);
 
 class MeasurementGuide extends StatelessWidget {
   const MeasurementGuide(

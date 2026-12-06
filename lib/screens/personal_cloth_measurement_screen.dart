@@ -1,3 +1,4 @@
+import '../services/ai_generation_service.dart';
 import 'photo_editor_screen.dart';
 import '../services/app_language.dart';
 import '../constants/app_colors.dart';
@@ -58,6 +59,12 @@ class _PersonalClothMeasurementScreenState
       if (image == null || !mounted) return;
       final edited = await editPhoto(context, image.path);
       if (edited == null || !mounted) return;
+      if (kind == 'personal' &&
+          !await AiGenerationService.validFacePhoto(
+              await File(edited).readAsBytes())) {
+        if (mounted) showMessage('Please upload a clear photo of one face.');
+        return;
+      }
       final path = await AppDataService.saveImage(edited, kind);
       if (!mounted) return;
       setState(() {
@@ -71,8 +78,9 @@ class _PersonalClothMeasurementScreenState
       });
     } catch (_) {
       if (mounted) {
-        showMessage(
-            'Could not save the image. Check your connection and storage setup.');
+        showMessage(kind == 'personal'
+            ? 'Could not verify the face photo. Check AI connection and try again.'
+            : 'Could not save the image. Check your connection and storage setup.');
       }
     } finally {
       if (mounted) setState(() => loading = false);

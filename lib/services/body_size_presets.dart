@@ -1,12 +1,14 @@
 // Illustrative adult presets, not universal clothing sizes or medical measurements.
 const bodySizeRows = <List<String>>[
-  ['XS', '78–84', '60–66', '84–90'],
-  ['S', '84–90', '66–72', '90–96'],
-  ['M', '90–96', '72–78', '96–102'],
-  ['L', '96–104', '78–86', '102–110'],
-  ['XL', '104–112', '86–94', '110–118'],
-  ['XXL', '112–120', '94–102', '118–126'],
-  ['XXXL', '120–128', '102–110', '126–134'],
+  ['XS', '81', '63', '87'],
+  ['S', '87', '69', '93'],
+  ['M', '93', '75', '99'],
+  ['L', '100', '82', '106'],
+  ['XL', '108', '90', '114'],
+  ['XXL', '116', '98', '122'],
+  ['XXXL', '124', '106', '130'],
+  ['4XL', '132', '114', '138'],
+  ['5XL', '140', '122', '146'],
 ];
 
 // Fixed FitVisions avatar presets: chest, waist, hips, shoulder width in cm.
@@ -44,10 +46,10 @@ Map<String, String> bodySizePreset(String size, double heightCm) {
 
 const measurementLimits = <String, (double, double)>{
   'Height': (50, 250),
-  'Chest': (30, 300),
-  'Waist': (30, 300),
-  'Hips': (30, 300),
-  'Shoulders': (15, 100),
+  'Chest': (81, 140),
+  'Waist': (63, 122),
+  'Hips': (87, 146),
+  'Shoulders': (36, 56.5),
 };
 String? measurementError(String key, String? raw) {
   final range = measurementLimits[key];
@@ -55,7 +57,7 @@ String? measurementError(String key, String? raw) {
     return null;
   final n = double.tryParse(raw ?? '');
   if (n == null || !n.isFinite || n < range.$1 || n > range.$2) {
-    return '${range.$1.toInt()}–${range.$2.toInt()} cm';
+    return '${range.$1}–${range.$2} cm';
   }
   return null;
 }

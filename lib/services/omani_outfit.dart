@@ -229,7 +229,7 @@ String omaniProductInstructions(bool male, Map<String, String> answers) {
           _ =>
             'Three separate matching pieces: knee-length Omani dishdasha, sirwal trousers and lihaf. The lihaf and sirwal MUST share the same base colour. ${omaniLihafInstructions(answers)} Preserve the reference chest panel, cuff and hem embroidery, and embroidered lower trouser legs.',
         };
-  return 'CLOTHING PRODUCT ONLY. $cut Copy garment construction and embroidery placement from the supplied reference, applying chosen fabric and colours. Ignore reference faces, bodies, jewellery, phones, text and backgrounds. No person or mannequin. No jewellery. Photorealistic textile product photography.';
+  return 'CLOTHING PRODUCT ONLY. $cut Copy garment construction and embroidery placement from the supplied reference, applying chosen fabric and colours. Ignore reference faces, bodies, jewellery, phones, text and backgrounds. Display the complete outfit on a realistic headless mannequin, cropped at the neck with no head or face. No real person. No jewellery. Photorealistic textile product photography.';
 }
 
 String omaniLihafInstructions(Map<String, String> answers) {

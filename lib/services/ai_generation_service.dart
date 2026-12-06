@@ -1,3 +1,4 @@
+import 'transparent_background.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -47,8 +48,8 @@ class AiGenerationService {
       'images': refs,
       if (seed != null) 'seed': seed,
     });
-    return base64Decode((data['image'] as String)
-        .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), ''));
+    return removeStudioMatte(base64Decode((data['image'] as String)
+        .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), '')));
   }
 
   static Future<Uint8List> generateCandidate(
@@ -64,8 +65,8 @@ class AiGenerationService {
       throw Exception(
           'Restart the AI bridge to enable verified model comparisons.');
     }
-    return base64Decode((data['image'] as String)
-        .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), ''));
+    return removeStudioMatte(base64Decode((data['image'] as String)
+        .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), '')));
   }
 
   static Future<String> assistance(
@@ -77,6 +78,11 @@ class AiGenerationService {
     if (answer is! String || answer.trim().isEmpty)
       throw Exception('AI returned no answer. Please retry.');
     return answer;
+  }
+
+  static Future<bool> validFacePhoto(Uint8List photo) async {
+    final data = await _post('/face-check', {'image': await reference(photo)});
+    return data['valid'] == true;
   }
 
   static Future<String> clothingCategory(Uint8List photo) async {

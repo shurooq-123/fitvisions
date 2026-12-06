@@ -1,5 +1,11 @@
 // Presentation strings; stored database values remain unchanged.
 const arabic = <String, String>{
+  "Skin tone": "لون البشرة",
+  "Please select your skin tone.": "يرجى اختيار لون البشرة.",
+  "Please upload a clear photo of one face.":
+      "يرجى رفع صورة واضحة لوجه شخص واحد.",
+  "Could not verify the face photo. Check AI connection and try again.":
+      "تعذر التحقق من صورة الوجه. تحقق من اتصال الذكاء الاصطناعي وحاول مجددًا.",
   "Sirwal and lihaf colour": "لون السروال واللحاف",
   "Velvet outfit with embroidery and a long train": "زي مخملي مطرّز بذيل طويل",
   "Embroidered flowing dress with matching scarf":

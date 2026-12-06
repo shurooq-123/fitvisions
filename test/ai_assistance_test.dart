@@ -24,15 +24,15 @@ void main() {
               expect(prompt, contains('cream jacket'));
               return image;
             })));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Medium').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Get recommendations'));
     await tester.tap(find.text('Get recommendations'));
     await tester.pumpAndSettle();
     expect(find.byType(Image), findsNWidgets(3));
-    expect(find.text('Try on with my measurements'), findsNWidgets(3));
-    await tester.ensureVisible(find.text('Try on with my measurements').first);
-    await tester.tap(find.text('Try on with my measurements').first);
-    await tester.pumpAndSettle();
-    expect(find.text('Select Female or Male.'), findsOneWidget);
+    expect(find.text('Try on with my measurements'), findsNothing);
     expect(find.text('Looks inspired by your measurements and preferences.'),
         findsOneWidget);
     expect(
@@ -108,6 +108,10 @@ void main() {
               calls++;
               return 'Advice';
             })));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Medium').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Get recommendations'));
     await tester.tap(find.text('Get recommendations'));
     await tester.pumpAndSettle();

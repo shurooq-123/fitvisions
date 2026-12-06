@@ -42,7 +42,7 @@ void main() {
   test('Product instructions separate clothing from avatar jewellery', () {
     for (final type in femaleRegionalOutfits) {
       final prompt = omaniProductInstructions(false, {'Outfit type': type});
-      expect(prompt, contains('No person or mannequin'));
+      expect(prompt, contains('headless mannequin'));
       expect(prompt, contains('No jewellery'));
       expect(prompt, contains('Photorealistic'));
     }
