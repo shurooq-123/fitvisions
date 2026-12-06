@@ -1,3 +1,4 @@
+import '../services/avatar_generation_navigation.dart';
 import 'persistent_navigation_scope.dart';
 import 'fashion_backdrop.dart';
 import '../services/app_language.dart';
@@ -80,7 +81,10 @@ class PrototypeNav extends StatelessWidget {
                 final navigator =
                     navigatorKey?.currentState ?? Navigator.of(context);
                 if (ModalRoute.of(context)?.settings.name != route) {
-                  if (route == '/home') {
+                  if (AvatarGenerationNavigation.route != null) {
+                    navigator.pushNamedAndRemoveUntil(
+                        route, AvatarGenerationNavigation.keep);
+                  } else if (route == '/home') {
                     navigator.pushNamedAndRemoveUntil(route, (r) => false);
                   } else {
                     navigator.pushNamedAndRemoveUntil(

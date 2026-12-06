@@ -1,3 +1,4 @@
+import '../services/avatar_generation_navigation.dart';
 import 'ai_assistance_screen.dart';
 import 'photo_editor_screen.dart';
 import '../services/app_language.dart';
@@ -93,6 +94,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
   late bool inches = widget.measurementsInInches;
   Map<String, String> bodyReferenceMeasurements = const {};
   Uint8List? generatedBodyReference;
+  Route<dynamic>? retainedRoute;
   bool busy = false;
   String? error;
   String? pendingHistoryId, pendingHistoryTitle;
@@ -428,6 +430,10 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
           ? 'Describe the changes you want.'
           : 'Choose a colour or change a measurement first.');
       return;
+    }
+    if (widget.avatar && !widget.openHistoryEditor) {
+      retainedRoute = ModalRoute.of(context);
+      AvatarGenerationNavigation.retain(retainedRoute);
     }
     update(() {
       busy = true;
@@ -798,6 +804,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
 
   @override
   void dispose() {
+    AvatarGenerationNavigation.release(retainedRoute);
     actionUpdates.dispose();
     changes.dispose();
     for (final c in measures.values) {

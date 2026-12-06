@@ -1,3 +1,4 @@
+import '../services/avatar_generation_navigation.dart';
 import '../services/ai_generation_service.dart';
 import 'photo_editor_screen.dart';
 import '../services/app_language.dart';
@@ -24,6 +25,14 @@ class PersonalClothMeasurementScreen extends StatefulWidget {
 
 class _PersonalClothMeasurementScreenState
     extends State<PersonalClothMeasurementScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AvatarGenerationNavigation.resume(context);
+    });
+  }
+
   static const brown = Color(0xFF85465F);
 
   Map<String, String> bodyMeasurements = {};
