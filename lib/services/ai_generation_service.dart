@@ -44,7 +44,7 @@ class AiGenerationService {
     }
     final data = await _post('/generate', {
       'prompt':
-          '$prompt Background requirement: use a completely flat pale sage-grey backdrop, RGB 206 209 198, hex CED1C6, matching the FitVisions app. No white background, white border, studio wall, floor line or gradient. Preserve the subject and clothing colours; change only the surrounding background.',
+          '$prompt Background requirement: use a completely flat pale sage-grey backdrop, RGB 206 209 198, hex CED1C6, for subsequent background removal. Keep the entire subject inside the image with clear empty margins on all four sides. The backdrop must be uniform, without texture, shadows, coloured clouds or checkerboard patterns. No white background, white border, studio wall, floor line or gradient. Preserve the subject and clothing colours; change only the surrounding background.',
       'images': refs,
       if (seed != null) 'seed': seed,
     });
@@ -56,7 +56,7 @@ class AiGenerationService {
       String prompt, List<String> references, String model) async {
     final data = await _post('/generate', {
       'prompt':
-          '$prompt Background requirement: use a completely flat pale sage-grey backdrop, RGB 206 209 198, hex CED1C6, matching the FitVisions app. No white background, white border, studio wall, floor line or gradient. Preserve the subject and clothing colours; change only the surrounding background.',
+          '$prompt Background requirement: use a completely flat pale sage-grey backdrop, RGB 206 209 198, hex CED1C6, for subsequent background removal. Keep the entire subject inside the image with clear empty margins on all four sides. The backdrop must be uniform, without texture, shadows, coloured clouds or checkerboard patterns. No white background, white border, studio wall, floor line or gradient. Preserve the subject and clothing colours; change only the surrounding background.',
       'images': references,
       'model': model,
       'seed': 42

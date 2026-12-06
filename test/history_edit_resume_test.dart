@@ -30,6 +30,7 @@ void main() {
               return bytes;
             })));
     await tester.pumpAndSettle();
+    expect(find.text('Describe your changes'), findsNothing);
     final preview = find.byKey(const ValueKey('editor-image-preview'));
     expect(preview, findsOneWidget);
     final image = tester.widget<Image>(

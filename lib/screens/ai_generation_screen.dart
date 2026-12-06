@@ -140,7 +140,9 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       designEditInstructions(changes.text, colourChanges);
   bool get hasMeasuredPreview => widget.avatar && widget.measuredBodyReference;
   bool get showEditDescription =>
-      !hasMeasuredPreview && !widget.compactDesignResult;
+      !widget.openHistoryEditor &&
+      !hasMeasuredPreview &&
+      !widget.compactDesignResult;
   String get measurementUnit => inches ? 'in' : 'cm';
   Future<bool> get activeSubscription =>
       (widget.subscriptionCheck ?? AppDataService.hasActiveSubscription)();

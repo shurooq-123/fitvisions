@@ -1,3 +1,4 @@
+import '../widgets/assistant_answer.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../services/avatar_prompt.dart';
 import 'dart:io';
@@ -197,7 +198,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         for (var index = 0; index < 3; index++) {
           final visual = await (widget.imageGenerator ??
                   AiGenerationService.generate)(
-              'Create ONE complete clothing look, option ${index + 1} of 3, from this advice: $visualAdvice. Each option should be distinct. Show only one outfit in clean product photography, no people, faces, text or collages. Styling goal: $text. Body measurements in centimetres: ${jsonEncode(measurements)}. Vary the cut and model to suit these proportions as described in the advice; do not only recolour the same design. ${gender == null ? "" : "Saved garment gender category: ${gender!.name}."} User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Preserve the SAME garment category and regional construction as the reference and context: ${widget.clothingContext}. For Omani traditional clothing keep the three-piece dishdasha, sirwal and embroidered lihaf; do not substitute western outfits. Use a different flattering colour palette in each of the 3 options, coordinated with the selected skin tone. Show the full garments without cropping.',
+              'Create ONE complete clothing look, option ${index + 1} of 3, from this advice: $visualAdvice. Each option should be distinct. Show one photorealistic adult fashion model wearing the complete outfit, with visible face and hands matching the explicitly selected $skinTone skin tone consistently. Do not copy the reference person skin tone. No text or collages. Styling goal: $text. Body measurements in centimetres: ${jsonEncode(measurements)}. Vary the cut and model to suit these proportions as described in the advice; do not only recolour the same design. ${gender == null ? "" : "Saved garment gender category: ${gender!.name}."} User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Preserve the SAME garment category and regional construction as the reference and context: ${widget.clothingContext}. For Omani traditional clothing keep the three-piece dishdasha, sirwal and embroidered lihaf; do not substitute western outfits. Use a different flattering colour palette in each of the 3 options, coordinated with the selected skin tone. Show the full garments without cropping.',
               [
                 if ((widget.referenceImage ?? savedOutfit) != null)
                   (widget.referenceImage ?? savedOutfit)!
@@ -321,7 +322,13 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                 for (final q in [
                   'How do I upload clothes?',
                   'How do I edit my avatar?',
-                  'Why is AI not connected?'
+                  'Why is AI not connected?',
+                  'How do I choose a subscription plan?',
+                  'How do I pay for my subscription?',
+                  'How do I renew my subscription?',
+                  'Where can I see when my subscription expires?',
+                  'How do I save my generated result?',
+                  'How do I get clothing recommendations?'
                 ])
                   ActionChip(
                       label: AppText(q),
@@ -347,7 +354,10 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                                     : 'AI assistant',
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold)),
-                            SelectableText(message['content']!)
+                            if (message['role'] == 'assistant')
+                              AssistantAnswer(message['content']!)
+                            else
+                              SelectableText(message['content']!)
                           ]))),
             if (!widget.recommendations)
               TextField(

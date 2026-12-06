@@ -22,6 +22,8 @@ void main() {
                 'Long recommendation advice about a cream jacket and navy trousers.',
             imageGenerator: (prompt, refs) async {
               expect(prompt, contains('cream jacket'));
+              expect(prompt, contains('selected Medium skin tone'));
+              expect(prompt, contains('photorealistic adult'));
               return image;
             })));
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
@@ -103,7 +105,9 @@ void main() {
     await tester.ensureVisible(find.text('Retry'));
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
-    expect(find.text('Tap clothing photo and select Camera or Gallery.'),
+    expect(
+        find.text('Tap clothing photo and select Camera or Gallery.',
+            findRichText: true),
         findsOneWidget);
     expect(calls, 2);
   });

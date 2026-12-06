@@ -16,6 +16,30 @@ Future<Uint8List> removeStudioMatte(Uint8List source) async {
     return source;
   }
   final pixels = raw.buffer.asUint8List();
+  // Sample the actual outer corners: generators do not reproduce an exact RGB
+  // matte, and often introduce tint and soft shadows. Keep removal connected
+  // to the border so matching colours enclosed inside the outfit survive.
+  final backgrounds = <List<int>>[];
+  final patch = (width < height ? width : height) ~/ 40 + 1;
+  for (final corner in [
+    [0, 0],
+    [width - patch, 0],
+    [0, height - patch],
+    [width - patch, height - patch]
+  ]) {
+    final channels = [<int>[], <int>[], <int>[]];
+    for (var y = corner[1]; y < corner[1] + patch; y++) {
+      for (var x = corner[0]; x < corner[0] + patch; x++) {
+        final p = (y * width + x) * 4;
+        if (pixels[p + 3] < 250) continue;
+        for (var c = 0; c < 3; c++) channels[c].add(pixels[p + c]);
+      }
+    }
+    if (channels[0].isEmpty) continue;
+    for (final channel in channels) channel.sort();
+    backgrounds
+        .add([for (final channel in channels) channel[channel.length ~/ 2]]);
+  }
   final seen = Uint8List(width * height);
   final queue = Int32List(width * height);
   var head = 0, tail = 0;
@@ -25,9 +49,16 @@ Future<Uint8List> removeStudioMatte(Uint8List source) async {
     if (seen[i] != 0) return;
     seen[i] = 1;
     final p = i * 4;
-    if ((pixels[p] - 206).abs() > 20 ||
-        (pixels[p + 1] - 209).abs() > 20 ||
-        (pixels[p + 2] - 198).abs() > 20) return;
+    final matches = pixels[p + 3] == 0 ||
+        backgrounds.any((bg) {
+          var distance = 0;
+          for (var c = 0; c < 3; c++) {
+            final delta = pixels[p + c] - bg[c];
+            distance += delta * delta;
+          }
+          return distance <= 48 * 48;
+        });
+    if (!matches) return;
     queue[tail++] = i;
   }
 
@@ -41,7 +72,8 @@ Future<Uint8List> removeStudioMatte(Uint8List source) async {
   }
   while (head < tail) {
     final i = queue[head++], x = i % width, y = i ~/ width;
-    pixels[i * 4 + 3] = 0;
+    // Fully clear RGB too: decodeImageFromPixels expects premultiplied RGBA.
+    for (var c = 0; c < 4; c++) pixels[i * 4 + c] = 0;
     add(x - 1, y);
     add(x + 1, y);
     add(x, y - 1);
