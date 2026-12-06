@@ -1,5 +1,6 @@
 import {createRequire} from 'node:module';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const require = createRequire(import.meta.url);
 const project = 'fitvisions-33e6d';
@@ -7,8 +8,8 @@ const origin = `https://${project}.firebaseapp.com`;
 
 // Local development only. The OAuth credential stays in the laptop process.
 export async function firebaseAccessToken() {
-  const lib = process.env.FITVISIONS_FIREBASE_CLI_LIB;
-  if (!lib) throw new Error('Firebase CLI is unavailable');
+  const lib = process.env.FITVISIONS_FIREBASE_CLI_LIB ||
+    fileURLToPath(new URL('../firebase-tests/node_modules/firebase-tools/lib/', import.meta.url));
   const {getGlobalDefaultAccount, getAccessToken} = require(join(lib, 'auth.js'));
   const scopes = require(join(lib, 'scopes.js'));
   const account = getGlobalDefaultAccount();
