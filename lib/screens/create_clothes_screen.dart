@@ -293,8 +293,15 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
           'Headwear': ['Kumma', 'Kumma with Mussar'],
           if (answers['Headwear'] == 'Kumma')
             'Kumma colour': baseQuestions['Favourite colour']!,
-          if (answers['Headwear'] == 'Kumma with Mussar')
+          if (answers['Headwear'] == 'Kumma with Mussar') ...{
             'Mussar colour': baseQuestions['Favourite colour']!,
+            'Mussar pattern': ['Plain', 'Patterned'],
+            if (answers['Mussar pattern'] == 'Patterned')
+              'Mussar pattern colour': [
+                'Multicoloured',
+                ...baseQuestions['Favourite colour']!
+              ],
+          },
           'Bisht (optional)': ['No bisht', 'Add bisht'],
           if (answers['Bisht (optional)'] == 'Add bisht')
             'Bisht colour': baseQuestions['Favourite colour']!,
@@ -501,7 +508,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                                 preferredColour: answers['Favourite colour'],
                                 prompt:
                                     '${selectedDress == null ? '' : 'The first image is the single selected garment reference: ${selectedDress.description}. Match its cut and details closely while applying the user preferences; output only one outfit. '} '
-                                    '${templates.isEmpty ? '' : 'Reference image 0 shows the Omani garment cut and embroidery. Use the other Omani clothing references to understand how the pieces are worn. Preserve all mandatory Omani construction and embroidery from the reference; only recolour the fabric and embroidery as selected. Do not reinterpret the regional style. Ignore the reference models’ faces. '} '
+                                    '${templates.isEmpty ? '' : 'Reference image 0 shows the Omani garment cut and embroidery. The next reference is a real headwear photograph and is authoritative for the selected kumma or mussar shape. Use it only for headwear, never copy its face, display stand or background. The selected plain mussar option overrides any motifs in that photograph. Preserve all mandatory Omani construction and embroidery from the reference; only recolour the fabric and embroidery as selected. Do not reinterpret the regional style. Ignore the reference models’ faces. '} '
                                     'Create a photorealistic studio product photograph of ONLY the complete outfit, ${designMannequinInstructions(male)} ${graduation ? 'No jewellery except the graduation brooch if selected. No embroidery, lace or beading.' : 'No jewellery.'} Real fabric texture, realistic stitching and folds, not CGI, cartoon or illustration. Show every garment fully, including trousers and scarf when part of the outfit. Preserve the reference cut and embroidery placement. Soft neutral background, no text. Design preferences: ${details.entries.map((e) => '${e.key}: ${e.value}').join('; ')}.',
                               )));
                 }),
@@ -646,6 +653,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                       question.key == 'Graduation stole' ||
                       question.key == 'Graduation brooch' ||
                       question.key == 'Headwear' ||
+                      question.key == 'Mussar pattern' ||
                       question.key == 'Bisht (optional)') {
                     final valid = questions;
                     answers.removeWhere((key, value) =>

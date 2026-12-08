@@ -5,6 +5,35 @@ import 'package:fitvisions/services/omani_outfit.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Mussar reference is selected without a bisht and never sends a kumma',
+      () {
+    final paths = omaniReferencePaths(true, {
+      'Headwear': 'Kumma with Mussar',
+      'Bisht (optional)': 'No bisht',
+      'Mussar pattern': 'Plain',
+    });
+    expect(paths, ['images/omani_mussar_beige_user.png']);
+    final prompt = omaniHeadwearColours({
+      'Headwear': 'Kumma with Mussar',
+      'Mussar pattern': 'Plain',
+      'Mussar colour': 'Beige',
+      'Kumma colour': 'Red',
+    });
+    expect(prompt, contains('NO paisley'));
+    expect(prompt, isNot(contains('Red')));
+    expect(omaniReferencePaths(true, {'Headwear': 'Kumma'}),
+        ['images/omani_kumma_worn_user.png']);
+  });
+  test('Real user headwear crops decode independently of screenshot UI',
+      () async {
+    for (final ref in omaniHeadwearReferences) {
+      final codec = await ui.instantiateImageCodec(await ref.imageBytes());
+      final frame = await codec.getNextFrame();
+      expect(frame.image.width, greaterThan(frame.image.height));
+      frame.image.dispose();
+      codec.dispose();
+    }
+  });
   test('Personal face reference has the correct index with and without clothes',
       () {
     for (final clothing in [true, false]) {

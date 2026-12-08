@@ -1,3 +1,4 @@
+import '../services/omani_outfit.dart';
 import '../services/design_mannequin.dart';
 import '../services/avatar_generation_navigation.dart';
 import 'ai_assistance_screen.dart';
@@ -516,6 +517,9 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
   }
 
   Future<Uint8List> imageReference(String path) async {
+    for (final reference in omaniHeadwearReferences) {
+      if (reference.asset == path) return reference.imageBytes();
+    }
     if (path.startsWith('images/')) {
       final data = await rootBundle.load(path);
       return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);

@@ -27,6 +27,13 @@ void main() {
     await select('Headwear', 'Kumma with Mussar');
     expect(find.byKey(const ValueKey('Kumma colour')), findsNothing);
     await select('Mussar colour', 'Red');
+    await select('Mussar pattern', 'Patterned');
+    await select('Mussar pattern colour', 'Multicoloured');
+    await select('Mussar pattern', 'Plain');
+    expect(find.byKey(const ValueKey('Mussar pattern colour')), findsNothing);
+    final dynamic current = tester.state(find.byType(CreateClothesScreen));
+    expect(current.answers['Mussar pattern colour'], isNull);
+
     final dynamic state = tester.state(find.byType(CreateClothesScreen));
     var prompt = omaniProductInstructions(
         true, Map<String, String>.from(state.designDetails));

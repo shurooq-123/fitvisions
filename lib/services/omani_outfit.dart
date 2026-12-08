@@ -106,14 +106,15 @@ const femaleRegionalOutfits = [
 const traditionalOmaniClothes = 'Traditional Omani clothes';
 
 List<String> omaniReferencePaths(bool male, Map<String, String> answers) {
-  if (!male) {
-    return []; // The selected regional reference is supplied separately.
-  }
+  if (!male) return [];
+  final mussar = answers['Headwear'] == 'Kumma with Mussar';
   return [
-    'images/omani_male_worn.jpg',
-    if (answers['Headwear'] == 'Kumma with Mussar' &&
-        answers['Bisht (optional)'] == 'Add bisht')
-      'images/omani_groom.png',
+    if (mussar)
+      answers['Mussar pattern'] == 'Plain'
+          ? 'images/omani_mussar_beige_user.png'
+          : 'images/omani_mussar_multicolour_user.png'
+    else
+      'images/omani_kumma_worn_user.png',
   ];
 }
 
@@ -301,7 +302,31 @@ String omaniHeadwearColours(Map<String, String> answers) {
     if (answers['Headwear'] == 'Kumma with Mussar' &&
         mussar != null &&
         mussar != 'No preference')
-      'Use $mussar as the mussar base colour; preserve its woven pattern and Omani wrapping.',
+      'Use $mussar as the mussar base colour; preserve its Omani wrapping; use only the pattern treatment specified below.',
+    if (answers['Headwear'] == 'Kumma with Mussar') ...[
+      'Use the supplied real mussar photograph for SHAPE: a close-fitting softly rounded crown with diagonal fabric folds and several narrow stacked horizontal folds across the forehead. Short tucked cloth ends only; no tall turban, exposed kumma, agal or draped ghutra. Ignore the display head and background.',
+      answers['Mussar pattern'] == 'Plain'
+          ? 'PLAIN MUSSAR: solid selected base colour, NO paisley, floral motifs, contrasting embroidery or decorative print. The reference supplies wrapping geometry ONLY; remove its motifs while retaining realistic fabric texture and folds.'
+          : 'PATTERNED MUSSAR: preserve the reference woven paisley/floral motifs and folded Omani silhouette. Pattern colour: ${answers['Mussar pattern colour'] ?? 'coordinated multicoloured'}. Keep the selected base colour visible between motifs.',
+    ],
     'Headwear colours are independent of the dishdasha colour.',
   ].join(' ');
 }
+
+// Original user photographs remain intact; send only the headwear ROI to AI.
+class OmaniHeadwearReference extends DressReference {
+  const OmaniHeadwearReference(this.path, List<double> bounds)
+      : super('headwear', '', '', '', '', '', '', '', '', '', bounds);
+  final String path;
+  @override
+  String get asset => path;
+}
+
+const omaniHeadwearReferences = <OmaniHeadwearReference>[
+  OmaniHeadwearReference(
+      'images/omani_mussar_beige_user.png', [.23, .24, .91, .47]),
+  OmaniHeadwearReference(
+      'images/omani_mussar_multicolour_user.png', [.15, .27, .84, .52]),
+  OmaniHeadwearReference(
+      'images/omani_kumma_worn_user.png', [.24, .23, .78, .40]),
+];
