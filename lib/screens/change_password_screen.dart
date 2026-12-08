@@ -1,4 +1,9 @@
+import '../widgets/fashion_backdrop.dart';
+import '../services/app_language.dart';
+import '../constants/app_colors.dart';
+import '../services/password_policy.dart';
 import 'package:flutter/material.dart';
+import '../widgets/prototype_ui.dart';
 import '../services/auth_service.dart';
 import '../widgets/custom_back_button.dart';
 
@@ -10,8 +15,8 @@ class ChangePasswordScreen extends StatefulWidget {
 }
 
 class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
-  static const bg = Color(0xFFCED1C6);
-  static const brown = Color(0xFF574543);
+  static const bg = Color(0xFFFAF0F3);
+  static const brown = Color(0xFF85465F);
 
   final currentController = TextEditingController();
   bool hideCurrent = true;
@@ -23,17 +28,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool loading = false;
 
   Future<void> changePassword() async {
-    final password = passwordController.text.trim();
-    final confirm = confirmController.text.trim();
+    final password = passwordController.text;
+    final confirm = confirmController.text;
 
     if (password.isEmpty || confirm.isEmpty || currentController.text.isEmpty) {
       showMessage('Please fill all fields');
       return;
     }
 
-    if (!AuthService.isValidPassword(password)) {
+    if (!PasswordPolicy.isValid(password)) {
       showMessage(
-        'Password must be 8-15 chars with uppercase, lowercase, and special character',
+        PasswordPolicy.description,
       );
       return;
     }
@@ -46,12 +51,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     try {
       setState(() => loading = true);
 
-      await AuthService.changePassword(password,
-          currentPassword: currentController.text.trim());
+      final emailSent = await AuthService.changePassword(password,
+          currentPassword: currentController.text);
 
       if (!mounted) return;
 
-      showMessage('Password changed successfully');
+      showMessage(emailSent
+          ? 'Password changed successfully. A confirmation email has been sent.'
+          : 'Password changed successfully, but the confirmation email could not be sent.');
       Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
     } catch (e) {
       showMessage(AuthService.errorMessage(e));
@@ -62,7 +69,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: brown),
+      SnackBar(content: AppText(message), backgroundColor: brown),
     );
   }
 
@@ -76,10 +83,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppLanguage.watch(context);
     return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
-          child: SingleChildScrollView(
+      backgroundColor: AppColors.page(context, bg),
+      body: FashionBackdrop(
+          child: SafeArea(
+              child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
         child: Center(
           child: SizedBox(
             width: 320,
@@ -90,15 +100,16 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 const SizedBox(height: 25),
                 Container(
                   width: 295,
-                  padding: const EdgeInsets.fromLTRB(26, 24, 26, 28),
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFEFEF),
-                    borderRadius: BorderRadius.circular(58),
+                    color: AppColors.panel(context),
+                    borderRadius: BorderRadius.circular(24),
                   ),
                   child: Column(
                     children: [
-                      const Text(
+                      const AppText(
                         'CHANGE PASSWORD',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -107,7 +118,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       const SizedBox(height: 24),
                       const Align(
                         alignment: Alignment.centerLeft,
-                        child: Text('Current Password'),
+                        child: AppText('Current Password'),
                       ),
                       const SizedBox(height: 5),
                       passwordField(
@@ -118,7 +129,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       const SizedBox(height: 16),
                       const Align(
                         alignment: Alignment.centerLeft,
-                        child: Text('New Password'),
+                        child: AppText('New Password'),
                       ),
                       const SizedBox(height: 5),
                       passwordField(
@@ -131,7 +142,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       const SizedBox(height: 16),
                       const Align(
                         alignment: Alignment.centerLeft,
-                        child: Text('Confirm Password'),
+                        child: AppText('Confirm Password'),
                       ),
                       const SizedBox(height: 5),
                       passwordField(
@@ -142,21 +153,24 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                         },
                       ),
                       const SizedBox(height: 10),
-                      const Text(
-                        'Password: 8-15 chars, uppercase, lowercase, special character',
+                      AppText(
+                        PasswordPolicy.description,
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 10, color: Colors.black54),
+                        style: TextStyle(
+                            fontSize: 10, color: AppColors.muted(context)),
                       ),
                       const SizedBox(height: 22),
                       SizedBox(
                         width: 135,
-                        height: 42,
                         child: ElevatedButton(
                           onPressed: loading ? null : changePassword,
                           style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 8),
                             backgroundColor: brown,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(7),
+                              borderRadius: BorderRadius.circular(18),
                             ),
                           ),
                           child: loading
@@ -168,8 +182,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Text(
-                                  'Continue',
+                              : const AppText(
+                                  'Change password',
+                                  textAlign: TextAlign.center,
                                   style: TextStyle(color: Colors.white),
                                 ),
                         ),
@@ -181,7 +196,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             ),
           ),
         ),
-      )),
+      ))),
     );
   }
 
@@ -190,23 +205,21 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     required bool hide,
     required VoidCallback onTap,
   }) {
-    return SizedBox(
-      height: 34,
-      child: TextField(
-        controller: controller,
-        obscureText: hide,
-        decoration: InputDecoration(
-          hintText: 'Aa@12345',
-          filled: true,
-          fillColor: Colors.white,
-          border: const OutlineInputBorder(),
-          suffixIcon: IconButton(
-            icon: Icon(
-              hide ? Icons.visibility_off : Icons.visibility,
-              size: 18,
-            ),
-            onPressed: onTap,
+    return TextField(
+      controller: controller,
+      obscureText: hide,
+      decoration: InputDecoration(
+        hintText: trError('Aa@12345'),
+        filled: true,
+        fillColor: AppColors.field(context),
+        contentPadding: prototypeFieldPadding,
+        border: prototypeFieldBorder,
+        suffixIcon: IconButton(
+          icon: Icon(
+            hide ? Icons.visibility_off : Icons.visibility,
+            size: 18,
           ),
+          onPressed: onTap,
         ),
       ),
     );

@@ -1,3 +1,6 @@
+import '../widgets/fashion_backdrop.dart';
+import '../services/app_language.dart';
+import '../constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import '../services/app_data_service.dart';
 import '../widgets/custom_back_button.dart';
@@ -10,8 +13,8 @@ class MeasurementScreen extends StatefulWidget {
 }
 
 class _MeasurementScreenState extends State<MeasurementScreen> {
-  static const bg = Color(0xFFCED1C6);
-  static const brown = Color(0xFF574543);
+  static const bg = Color(0xFFFAF0F3);
+  static const brown = Color(0xFF85465F);
 
   final heightController = TextEditingController();
   final weightController = TextEditingController();
@@ -62,7 +65,7 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
   void showMessage(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(text),
+        content: AppText(text),
         backgroundColor: brown,
       ),
     );
@@ -80,9 +83,11 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppLanguage.watch(context);
     return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
+      backgroundColor: AppColors.page(context, bg),
+      body: FashionBackdrop(
+          child: SafeArea(
         child: Center(
           child: SizedBox(
             width: 320,
@@ -100,14 +105,14 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
                     width: 295,
                     padding: const EdgeInsets.fromLTRB(24, 22, 24, 26),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFEFEF),
-                      borderRadius: BorderRadius.circular(45),
+                      color: AppColors.panel(context),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Center(
-                          child: Text(
+                          child: AppText(
                             'Measurements',
                             style: TextStyle(
                               fontSize: 22,
@@ -148,8 +153,8 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : const Text(
-                                      'Continue',
+                                  : const AppText(
+                                      'Save measurements',
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontWeight: FontWeight.bold,
@@ -166,14 +171,14 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 
   Widget label(String text) {
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
-      child: Text(
+      child: AppText(
         text,
         style: const TextStyle(fontSize: 14),
       ),
@@ -187,9 +192,9 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
         controller: controller,
         keyboardType: TextInputType.number,
         decoration: InputDecoration(
-          hintText: hint,
+          hintText: trError(hint),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: AppColors.field(context),
           contentPadding: const EdgeInsets.symmetric(horizontal: 10),
           border: const OutlineInputBorder(),
         ),

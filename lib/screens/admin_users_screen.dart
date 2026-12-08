@@ -1,3 +1,10 @@
+import '../services/record_order.dart';
+import '../widgets/fashion_backdrop.dart';
+import '../services/app_language.dart';
+import '../services/admin_archive_service.dart';
+import '../services/subscription_access.dart';
+import '../constants/app_colors.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'admin_dashboard_screen.dart';
@@ -12,26 +19,42 @@ class AdminUsersScreen extends StatefulWidget {
 }
 
 class _AdminUsersScreenState extends State<AdminUsersScreen> {
-  static const bg = Color(0xFFD5DBCD);
-  static const brown = Color(0xFF574543);
+  static const bg = Color(0xFFFAF0F3);
 
   final searchController = TextEditingController();
   String searchText = '';
 
   Future<void> deleteUser(String id) async {
-    await (widget.firestore ?? FirebaseFirestore.instance)
-        .collection('users')
-        .doc(id)
-        .delete();
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('User deleted successfully'),
-        backgroundColor: brown,
-      ),
-    );
+    try {
+      final payments = await (widget.firestore ?? FirebaseFirestore.instance)
+          .collection('payments')
+          .where('uid', isEqualTo: id)
+          .get();
+      if (SubscriptionAccess.active(payments.docs.map((doc) => doc.data())) !=
+          null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: AppText(
+                'This user has an active subscription. Wait until it expires.')));
+        return;
+      }
+      await AdminArchiveService.archive(id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: AppText('Account archived; transaction records retained.')));
+    } on FirebaseFunctionsException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: AppText(
+              ['not-found', 'unavailable', 'unimplemented'].contains(e.code)
+                  ? 'Account archiving is unavailable. No records were deleted.'
+                  : e.message ?? 'Could not archive this account.')));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: AppText(
+              'Could not contact the server. No records were deleted.')));
+    }
   }
 
   void confirmDelete(String id, String name) {
@@ -39,21 +62,22 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Delete User'),
-          content: Text('Are you sure you want to delete "$name"?'),
+          title: const AppText('Archive User'),
+          content: AppText(
+              'Archive this account? Active subscriptions must expire first. Account: "$name"?'),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
               },
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
             TextButton(
               onPressed: () async {
                 Navigator.pop(context);
                 await deleteUser(id);
               },
-              child: const Text('Delete'),
+              child: const AppText('Archive User'),
             ),
           ],
         );
@@ -69,9 +93,11 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppLanguage.watch(context);
     return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
+      backgroundColor: AppColors.page(context, bg),
+      body: FashionBackdrop(
+          child: SafeArea(
         child: Column(
           children: [
             const SizedBox(height: 12),
@@ -79,7 +105,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               alignment: Alignment.centerLeft,
               child: IconButton(
                 onPressed: () {
-                  Navigator.pop(context);
+                  Navigator.maybePop(context);
                 },
                 icon: const Icon(
                   Icons.arrow_back_ios,
@@ -88,7 +114,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
+            const AppText(
               'Users',
               style: TextStyle(
                 fontSize: 22,
@@ -101,18 +127,21 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
               height: 44,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF4F4F4),
+                color: AppColors.panel(context, const Color(0xFFFFFAF8)),
                 borderRadius: BorderRadius.circular(25),
               ),
               child: TextField(
                 controller: searchController,
                 onChanged: (value) {
                   setState(() {
-                    searchText = value.trim().toLowerCase();
+                    searchText = value
+                        .trim()
+                        .toLowerCase()
+                        .replaceAll(RegExp(r'\s+'), ' ');
                   });
                 },
-                decoration: const InputDecoration(
-                  hintText: 'Search users',
+                decoration: InputDecoration(
+                  hintText: trError('Search users'),
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
@@ -146,13 +175,17 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
                     final fullName = '$firstName $lastName';
 
-                    return fullName.contains(searchText) ||
-                        email.contains(searchText);
+                    return data['archived'] != true &&
+                        (fullName.contains(searchText) ||
+                            email.contains(searchText));
                   }).toList();
 
+                  users.sort((a, b) => newestRecordFirst(
+                      a.data() as Map<String, dynamic>,
+                      b.data() as Map<String, dynamic>));
                   if (users.isEmpty) {
                     return const Center(
-                      child: Text('No users found'),
+                      child: AppText('No users found'),
                     );
                   }
 
@@ -181,7 +214,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             ),
           ],
         ),
-      ),
+      )),
       bottomNavigationBar: adminBottomNav(context, 1),
     );
   }
@@ -199,13 +232,13 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         vertical: 14,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F4F4),
+        color: AppColors.panel(context, const Color(0xFFFFFAF8)),
         borderRadius: BorderRadius.circular(25),
       ),
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: AppText(
               '$name\n$email',
               style: const TextStyle(
                 fontSize: 14,
@@ -214,17 +247,17 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             ),
           ),
           IconButton(
-              tooltip: 'View user history',
-              icon: const Icon(Icons.history, color: Color(0xFF51227D)),
+              tooltip: tr('View user history'),
+              icon: Icon(Icons.history, color: AppColors.accent(context)),
               onPressed: () => Navigator.push(
                   context,
                   MaterialPageRoute(
                       builder: (_) => AdminUserHistoryScreen(
                           uid: id, name: name, firestore: widget.firestore)))),
           IconButton(
-              tooltip: 'Delete user',
+              tooltip: tr('Archive User'),
               onPressed: () => confirmDelete(id, name),
-              icon: const Icon(Icons.delete, color: Colors.red)),
+              icon: const Icon(Icons.archive_outlined, color: Colors.red)),
         ],
       ),
     );

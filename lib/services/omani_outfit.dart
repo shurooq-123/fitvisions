@@ -1,0 +1,245 @@
+import 'dress_reference.dart';
+
+const omaniMaleFabrics = [
+  'Cotton',
+  'Cotton-polyester blend',
+  'Wool',
+  'No preference'
+];
+const omaniFemaleFabrics = [
+  'Breesam (silk)',
+  'Silk',
+  'Lined lace',
+  'Cotton',
+  'Velvet',
+  'Cotton-silk blend',
+  'No preference'
+];
+const omaniMaleEmbroidery = [
+  'Tonal cotton stitching',
+  'Contrasting cotton stitching',
+  'Neckline and cuff embroidery',
+  'No preference'
+];
+const omaniFemaleEmbroidery = [
+  'Silk-thread embroidery',
+  'Gold zari embroidery',
+  'Silver zari embroidery',
+  'Talli trim',
+  'Beaded embroidery',
+  'Subtle',
+  'Decorative',
+  'No preference'
+];
+
+class OmaniMaleReference extends DressReference {
+  const OmaniMaleReference(String id, String colour, String fabric,
+      this.embroidery, List<double> bounds)
+      : super(
+            id,
+            'omani_male',
+            'single dishdasha',
+            colour,
+            'Ankle length',
+            'Loose',
+            'Collarless',
+            'Long sleeves',
+            fabric,
+            'Omani dishdasha',
+            bounds);
+  final String embroidery;
+  @override
+  String get asset => 'images/omani_male_references.png';
+  @override
+  String get gender => 'Male';
+  @override
+  String get type => 'Omani dishdasha';
+  @override
+  String get description =>
+      '$id: $colour Omani dishdasha, $fabric appearance, $embroidery. Collarless, long sleeves, ankle-length, short neck tassel. Synthetic design reference, not a historical specimen. User choices override reference colour.';
+  @override
+  int score(Map<String, String> answers) =>
+      (answers['Fabric'] == fabric ? 10 : 0) +
+      (answers['Dishdasha embroidery'] == embroidery ? 5 : 0) +
+      (answers['Favourite colour'] == colour ? 3 : 0);
+}
+
+const omaniMaleReferences = <OmaniMaleReference>[
+  OmaniMaleReference(
+      'OM-M01', 'White', 'Cotton', 'Tonal cotton stitching', [0, 0, .2, .5]),
+  OmaniMaleReference('OM-M02', 'Ivory', 'Cotton',
+      'Contrasting cotton stitching', [.2, 0, .4, .5]),
+  OmaniMaleReference(
+      'OM-M03', 'Blue', 'Cotton', 'Tonal cotton stitching', [.4, 0, .6, .5]),
+  OmaniMaleReference('OM-M04', 'White', 'Cotton-polyester blend',
+      'Tonal cotton stitching', [.6, 0, .8, .5]),
+  OmaniMaleReference('OM-M05', 'Beige', 'Cotton-polyester blend',
+      'Contrasting cotton stitching', [.8, 0, 1, .5]),
+  OmaniMaleReference('OM-M06', 'Grey', 'Cotton-polyester blend',
+      'Neckline and cuff embroidery', [0, .5, .2, 1]),
+  OmaniMaleReference(
+      'OM-M07', 'Charcoal', 'Wool', 'Tonal cotton stitching', [.2, .5, .4, 1]),
+  OmaniMaleReference('OM-M08', 'Navy', 'Wool', 'Contrasting cotton stitching',
+      [.4, .5, .6, 1]),
+  OmaniMaleReference('OM-M09', 'Cream', 'Wool', 'Neckline and cuff embroidery',
+      [.6, .5, .8, 1]),
+  OmaniMaleReference('OM-M10', 'White', 'Cotton',
+      'Neckline and cuff embroidery', [.8, .5, 1, 1]),
+];
+OmaniMaleReference selectOmaniMaleReference(Map<String, String> answers) {
+  final ranked = omaniMaleReferences.toList()
+    ..sort((a, b) {
+      final comparison = b.score(answers).compareTo(a.score(answers));
+      return comparison != 0 ? comparison : a.id.compareTo(b.id);
+    });
+  return ranked.first;
+}
+
+const dhofariClothes = 'Dhofari outfit';
+const mukhawarClothes = 'Mukhawar';
+const femaleRegionalOutfits = [
+  traditionalOmaniClothes,
+  dhofariClothes,
+  mukhawarClothes
+];
+
+const traditionalOmaniClothes = 'Traditional Omani clothes';
+
+List<String> omaniReferencePaths(bool male, Map<String, String> answers) {
+  if (!male) {
+    return []; // The selected regional reference is supplied separately.
+  }
+  return [
+    'images/omani_male_worn.jpg',
+    if (answers['Headwear'] == 'Kumma with Mussar' &&
+        answers['Bisht (optional)'] == 'Add bisht')
+      'images/omani_groom.png',
+  ];
+}
+
+String omaniOutfitInstructions(bool male, Map<String, String> answers) {
+  if (!male) {
+    final accessories = <String>[];
+    for (final entry in {
+      'Mafraq head jewellery':
+          'gold mafraq head jewellery along the centre hair parting and forehead, positioned as in the reference',
+      'Necklace': 'a traditional gold necklace on the chest',
+      'Bangles': 'traditional gold banajri bangles around the wrists',
+      'Rings': 'gold rings on the fingers',
+    }.entries) {
+      accessories.add(
+          '${answers[entry.key] == 'Yes' ? 'Include' : 'Do not include'} ${entry.value}.');
+    }
+    final cut = switch (answers['Outfit type']) {
+      dhofariClothes =>
+        'DHOFARI WOMEN OUTFIT: flowing velvet dress, shorter front and a long trailing back hem. Embroidery on chest, neckline, sleeves, lower hem and train. Keep the train visible.',
+      mukhawarClothes =>
+        'MUKHAWAR: long flowing dress in the chosen silk, crepe or lined chiffon, with coloured fabric patterns and embroidery on chest and sleeves. Add a matching head scarf in colours from the fabric.',
+      _ =>
+        'OMANI WOMEN THREE-PIECE OUTFIT: knee-length or just-below-knee embroidered dishdasha, separate visible sirwal with embroidered lower legs, and lihaf on the head and shoulders. The lihaf MUST have the same base colour as the sirwal. ${omaniLihafInstructions(answers)} Match reference embroidery placement on chest, cuffs and lower hem. Do not replace with an ankle-length gown.',
+    };
+    return '$cut Fabric: ${answers['Fabric'] ?? ''}. Embroidery: ${answers['Dress embroidery'] ?? ''}. '
+        'Apply the selected colours. Keep the entire outfit and feet in frame. '
+        'Use the reference for clothing and accessory construction only, not the model face, body measurements, phone, text or background. '
+        'Respect the user body measurements. Use opaque lining for sheer fabric. ${accessories.join(' ')}';
+  }
+
+  final mussar = answers['Headwear'] == 'Kumma with Mussar';
+  final bisht = answers['Bisht (optional)'] == 'Add bisht';
+  return 'TRADITIONAL OMANI MEN’S OUTFIT. The two core pieces are a long-sleeved, '
+      'ankle-length, collarless Omani dishdasha with a short neck tassel and an '
+      'embroidered Omani kumma cap worn on the head. '
+      '${mussar ? 'Wrap an Omani mussar around the kumma as traditional headwear.' : 'Keep the embroidered kumma clearly visible, with no wrapped headwear.'} '
+      '${bisht ? 'Add an open bisht over the dishdasha, keeping the dishdasha visible underneath.' : 'Wear the dishdasha without a bisht.'} '
+      'Keep the head and ankle-length hem in frame. '
+      'Do not replace the dishdasha with a shirt, visible trousers, a suit, or a different regional robe.';
+}
+
+class RegionalOutfitReference extends DressReference {
+  const RegionalOutfitReference(String id, this.imageAsset, String colour,
+      this.outfit, List<double> bounds)
+      : super(
+            id,
+            'regional',
+            'single outfit',
+            colour,
+            'Regional cut',
+            'Loose',
+            'Embroidered',
+            'Long sleeves',
+            'User-selected fabric',
+            outfit,
+            bounds);
+  final String imageAsset;
+  final String outfit;
+  @override
+  String get asset => imageAsset;
+  @override
+  String get description =>
+      '$id: user-supplied $outfit clothing reference. Preserve its regional cut and embroidery placement; apply user colours, measurements and selected accessories. Ignore Instagram interface and model identity.';
+}
+
+DressReference selectOmaniFemaleReference(Map<String, String> answers) {
+  final candidates = regionalOutfitReferences
+      .where((r) =>
+          r.outfit == (answers['Outfit type'] ?? traditionalOmaniClothes))
+      .toList();
+  return candidates.firstWhere((r) => r.colour == answers['Favourite colour'],
+      orElse: () => candidates.first);
+}
+
+const regionalOutfitReferences = <RegionalOutfitReference>[
+  RegionalOutfitReference('omani-1', 'images/omani_reference_1.png', 'Burgundy',
+      traditionalOmaniClothes, [.285, .17, .715, .86]),
+  RegionalOutfitReference('omani-2', 'images/omani_reference_2.png', 'Ivory',
+      traditionalOmaniClothes, [.32, .04, .68, .96]),
+  RegionalOutfitReference('omani-3', 'images/omani_reference_3.png', 'Mustard',
+      traditionalOmaniClothes, [.285, .17, .715, .86]),
+  RegionalOutfitReference('omani-4', 'images/omani_reference_4.png', 'Orange',
+      traditionalOmaniClothes, [.285, .17, .715, .86]),
+  RegionalOutfitReference('dhofari-1', 'images/dhofari_reference_1.png',
+      'Emerald', dhofariClothes, [.32, .04, .68, .96]),
+  RegionalOutfitReference('dhofari-2', 'images/dhofari_reference_2.png',
+      'Emerald', dhofariClothes, [.32, .04, .68, .96]),
+  RegionalOutfitReference('dhofari-3', 'images/dhofari_reference_3.png', 'Plum',
+      dhofariClothes, [.32, .04, .68, .96]),
+  RegionalOutfitReference('dhofari-4', 'images/dhofari_reference_4.png', 'Navy',
+      dhofariClothes, [.32, .04, .68, .96]),
+  RegionalOutfitReference('mukhawar-1', 'images/mukhawar_reference_1.png',
+      'Pink', mukhawarClothes, [.285, .17, .715, .90]),
+  RegionalOutfitReference('mukhawar-2', 'images/mukhawar_reference_2.png',
+      'Burgundy', mukhawarClothes, [.285, .17, .715, .90]),
+  RegionalOutfitReference('mukhawar-3', 'images/mukhawar_reference_3.png',
+      'Peach', mukhawarClothes, [.32, .04, .68, .96]),
+  RegionalOutfitReference('mukhawar-4', 'images/mukhawar_reference_4.png',
+      'Purple', mukhawarClothes, [.32, .04, .68, .96]),
+  RegionalOutfitReference('mukhawar-5', 'images/mukhawar_reference_5.png',
+      'Plum', mukhawarClothes, [.32, .04, .68, .96]),
+];
+
+// Product-stage instructions deliberately contain no wearer or jewellery.
+String omaniProductInstructions(bool male, Map<String, String> answers) {
+  final cut = male
+      ? 'Collarless ankle-length Omani dishdasha with short neck tassel and kumma; include mussar or bisht only when selected.'
+      : switch (answers['Outfit type']) {
+          dhofariClothes =>
+            'Dhofari velvet dress with shorter front and a long rear train. Embroidery on chest, cuffs, lower hem and train. Arrange the train visibly alongside the dress.',
+          mukhawarClothes =>
+            'Long flowing mukhawar in silk, crepe or lined chiffon, patterned fabric, embroidery on chest and sleeves, with a matching scarf.',
+          _ =>
+            'Three separate matching pieces: knee-length Omani dishdasha, sirwal trousers and lihaf. The lihaf and sirwal MUST share the same base colour. ${omaniLihafInstructions(answers)} Preserve the reference chest panel, cuff and hem embroidery, and embroidered lower trouser legs.',
+        };
+  final embroideryColour = answers['Embroidery colour'];
+  final threadRules = embroideryColour == 'Gold'
+      ? 'Use gold thread for all embroidery, keeping the exact reference motifs and density.'
+      : embroideryColour == 'Silver'
+          ? 'Use silver thread for all embroidery, keeping the exact reference motifs and density.'
+          : 'Use coordinated multicoloured embroidery threads, keeping the exact reference motifs and density.';
+  return 'CLOTHING PRODUCT ONLY. $cut ${male ? '' : threadRules} MANDATORY REGIONAL IDENTITY: follow the supplied Omani reference, not a generic South Asian outfit. Do not substitute a Pakistani shalwar kameez, Indian kurta, sari, lehenga or anarkali. Do not add their collars, cuts, trouser shape or scarf draping. ${male ? '' : answers['Outfit type'] == traditionalOmaniClothes ? 'Preserve the rectangular elongated embroidered chest panel, knee-length hem, fitted embroidered sirwal ankles and embroidered lihaf with its reference drape.' : answers['Outfit type'] == dhofariClothes ? 'Preserve the loose velvet body, shorter front and visible long rear train.' : 'Preserve the long flowing mukhawar and matching scarf.'} Copy garment construction and embroidery placement from the supplied reference, ${male ? 'applying the selected fabric and colours.' : 'preserving the reference textile and changing only the selected fabric and embroidery colours.'} Mandatory embroidery is always present; never simplify or remove it. Ignore reference faces, bodies, jewellery, phones, text and backgrounds. Display the complete outfit on a realistic headless mannequin, cropped at the neck with no head or face. No real person. No jewellery. Photorealistic textile product photography.';
+}
+
+String omaniLihafInstructions(Map<String, String> answers) {
+  final colour = answers['Sirwal and lihaf colour'];
+  return '${colour == null || colour == 'No preference' ? 'Choose a coordinated colour for both sirwal and lihaf.' : 'Both sirwal and lihaf must be $colour, independently of the dishdasha colour.'} '
+      'The Omani lihaf MUST be embroidered, never plain: preserve the reference decorative embroidered border and scattered motifs, with coordinated metallic detailing. Follow the supplied Omani reference images for the three-piece construction and embroidery placement.';
+}

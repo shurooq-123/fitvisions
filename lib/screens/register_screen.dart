@@ -1,5 +1,15 @@
+import '../widgets/fashion_backdrop.dart';
+import '../services/app_language.dart';
+import '../constants/app_colors.dart';
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
+import '../widgets/prototype_ui.dart';
+import 'package:country_picker/country_picker.dart';
+import '../services/phone_validation.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_service.dart';
 import '../widgets/custom_back_button.dart';
 
@@ -11,8 +21,8 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  static const bg = Color(0xFFCED1C6);
-  static const brown = Color(0xFF574543);
+  static const bg = Color(0xFFFAF0F3);
+  static const brown = Color(0xFF85465F);
 
   final formKey = GlobalKey<FormState>();
 
@@ -26,9 +36,140 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool hidePassword = true;
   bool hideConfirmPassword = true;
   bool loading = false;
+  bool emailConfirmed = false;
+  bool linkSent = false;
+  bool checkingConfirmation = false;
+  Timer? confirmationTimer;
+  static const pendingEmailKey = 'fitvisions.registrationEmail';
+  static const pendingRequestKey = 'fitvisions.registrationRequest';
+  static ({
+    String id,
+    String firstName,
+    String lastName,
+    String phone,
+    String password
+  })? pendingForm;
+  Country phoneCountry = Country.parse('OM');
+
+  @override
+  void initState() {
+    super.initState();
+    _restorePendingRequest();
+  }
+
+  Future<void> _restorePendingRequest() async {
+    final SharedPreferences preferences;
+    try {
+      preferences = await SharedPreferences.getInstance();
+    } catch (_) {
+      return;
+    }
+    final email = preferences.getString(pendingEmailKey);
+    final id = preferences.getString(pendingRequestKey);
+    if (!mounted || email == null || id == null || loading) return;
+    emailController.text = email;
+    _waitForConfirmation(id, email, preferences);
+  }
+
+  Future<void> _clearPendingRequest(SharedPreferences preferences) async {
+    confirmationTimer?.cancel();
+    pendingForm = null;
+    await preferences.remove(pendingRequestKey);
+    await preferences.remove(pendingEmailKey);
+    if (mounted) setState(() => linkSent = false);
+  }
+
+  Future<void> _cancelWaiting() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted || loading) return;
+    await _clearPendingRequest(preferences);
+  }
+
+  void _waitForConfirmation(
+      String id, String email, SharedPreferences preferences) {
+    confirmationTimer?.cancel();
+    setState(() => linkSent = true);
+    confirmationTimer = Timer.periodic(const Duration(seconds: 5),
+        (_) => _checkConfirmation(id, email, preferences));
+  }
+
+  Future<void> _checkConfirmation(
+      String id, String email, SharedPreferences preferences) async {
+    if (!mounted || loading || checkingConfirmation) return;
+    checkingConfirmation = true;
+    try {
+      final result = await AuthService.registrationStatus(id);
+      if (!mounted || id != preferences.getString(pendingRequestKey)) return;
+      if (result.status == 'pending') return;
+      if (result.status == 'declined' || result.status == 'expired') {
+        await _clearPendingRequest(preferences);
+        if (mounted) {
+          _showMessage(result.status == 'declined'
+              ? 'Registration cancelled.'
+              : 'The confirmation request expired. Press Register to request a new link.');
+        }
+      } else if (result.status == 'approved' && result.link != null) {
+        await _finishConfirmedRegistration(
+            id, email, result.link!, preferences);
+      }
+    } catch (_) {
+      // Keep checking if the connection is briefly unavailable.
+    } finally {
+      checkingConfirmation = false;
+    }
+  }
+
+  Future<void> _finishConfirmedRegistration(String id, String email,
+      String link, SharedPreferences preferences) async {
+    confirmationTimer?.cancel();
+    setState(() => loading = true);
+    try {
+      await AuthService.confirmRegistrationEmail(email, link);
+      if (!mounted) return;
+      emailController.text = email;
+      setState(() => emailConfirmed = true);
+      final form = pendingForm;
+      if (form == null || form.id != id) {
+        _showMessage(
+            'Email confirmed. Re-enter your details to complete registration.');
+        return;
+      }
+      await _completeRegistration(form.firstName, form.lastName, form.phone,
+          form.password, preferences);
+    } catch (error) {
+      if (mounted) {
+        setState(() => linkSent = false);
+        _showMessage(AuthService.errorMessage(error));
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: AppText(message), backgroundColor: brown),
+    );
+  }
+
+  Future<void> _completeRegistration(String firstName, String lastName,
+      String phone, String password, SharedPreferences preferences) async {
+    await AuthService.registerUser(
+        firstName: firstName,
+        lastName: lastName,
+        phone: phone,
+        password: password);
+    pendingForm = null;
+    await preferences.remove(pendingRequestKey);
+    await preferences.remove(pendingEmailKey);
+    if (!mounted) return;
+    _showMessage('Registered successfully.');
+    Navigator.pushNamedAndRemoveUntil(
+        context, '/login', (route) => route.settings.name == '/');
+  }
 
   Future<void> register() async {
-    if (loading) return;
+    if (loading || (linkSent && !emailConfirmed)) return;
     if (!formKey.currentState!.validate()) {
       return;
     }
@@ -36,33 +177,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       setState(() => loading = true);
 
-      await AuthService.registerUser(
-        firstName: firstNameController.text.trim(),
-        lastName: lastNameController.text.trim(),
-        phone: mobileController.text.trim(),
-        email: emailController.text.trim(),
-        password: passwordController.text.trim(),
+      final firstName = firstNameController.text.trim();
+      final lastName = lastNameController.text.trim();
+      final phone = internationalMobile(
+          mobileController.text.trim(), phoneCountry.countryCode)!;
+      final password = passwordController.text.trim();
+      final preferences = await SharedPreferences.getInstance();
+      if (emailConfirmed) {
+        await _completeRegistration(
+            firstName, lastName, phone, password, preferences);
+        return;
+      }
+      final random = Random.secure();
+      final id = List.generate(
+              16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'))
+          .join();
+      final email = emailController.text.trim();
+      await AuthService.requestRegistrationLink(email, id);
+      await preferences.setString(pendingEmailKey, email);
+      await preferences.setString(pendingRequestKey, id);
+      pendingForm = (
+        id: id,
+        firstName: firstName,
+        lastName: lastName,
+        phone: phone,
+        password: password
       );
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-              'Account created. A verification email has been requested. Check your inbox and spam folder.'),
-          backgroundColor: brown,
-        ),
-      );
-
-      Navigator.pushReplacementNamed(context, '/login');
+      if (mounted) {
+        _waitForConfirmation(id, email, preferences);
+        _showMessage('Check your email and confirm the request.');
+      }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AuthService.errorMessage(e)),
-          backgroundColor: brown,
-        ),
-      );
+      _showMessage(AuthService.errorMessage(e));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -70,6 +217,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   void dispose() {
+    confirmationTimer?.cancel();
     firstNameController.dispose();
     lastNameController.dispose();
     mobileController.dispose();
@@ -81,14 +229,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppLanguage.watch(context);
     return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
+      backgroundColor: AppColors.page(context, bg),
+      body: FashionBackdrop(
+          child: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
             width: 320,
             child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
               child: Form(
                 key: formKey,
                 child: Column(
@@ -101,21 +252,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 18),
                     Container(
                       width: 295,
-                      padding: const EdgeInsets.fromLTRB(26, 18, 26, 26),
+                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEFEFEF),
-                        borderRadius: BorderRadius.circular(58),
+                        color: AppColors.panel(context),
+                        borderRadius: BorderRadius.circular(24),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Center(
-                            child: Text(
+                            child: AppText(
                               'REGISTER',
                               style: TextStyle(fontSize: 21),
                             ),
                           ),
                           const SizedBox(height: 18),
+                          if (emailConfirmed)
+                            const AppText(
+                                'Email confirmed. Enter your details to finish.'),
                           label('First Name'),
                           normalField(
                             controller: firstNameController,
@@ -124,13 +278,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               final name = value!.trim();
 
                               if (name.isEmpty) {
-                                return 'First name is required';
+                                return tr('First name is required');
                               }
 
                               if (!RegExp(
                                 r'^[a-zA-Z\u0600-\u06FF]{1,15}$',
                               ).hasMatch(name)) {
-                                return 'Only one word and maximum 15 letters';
+                                return tr(
+                                    'Only one word and maximum 15 letters');
                               }
 
                               return null;
@@ -144,13 +299,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               final name = value!.trim();
 
                               if (name.isEmpty) {
-                                return 'Last name is required';
+                                return tr('Last name is required');
                               }
 
                               if (!RegExp(
                                 r'^[a-zA-Z\u0600-\u06FF]{1,15}$',
                               ).hasMatch(name)) {
-                                return 'Only one word and maximum 15 letters';
+                                return tr(
+                                    'Only one word and maximum 15 letters');
                               }
 
                               return null;
@@ -161,17 +317,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           label('Email'),
                           normalField(
                             controller: emailController,
+                            readOnly: emailConfirmed,
                             hint: 'name@gmail.com',
                             keyboard: TextInputType.emailAddress,
                             validator: (value) {
                               final email = value!.trim();
 
                               if (email.isEmpty) {
-                                return 'Email is required';
+                                return tr('Email is required');
                               }
 
                               if (!AuthService.isValidEmail(email)) {
-                                return 'Enter a valid email address';
+                                return tr('Enter a valid email address');
                               }
 
                               return null;
@@ -190,11 +347,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               final password = value!.trim();
 
                               if (password.isEmpty) {
-                                return 'Password is required';
+                                return tr('Password is required');
                               }
 
                               if (!AuthService.isValidPassword(password)) {
-                                return '8-15 chars, uppercase, lowercase, special char';
+                                return tr(
+                                    'At least 8 chars, uppercase, lowercase, number, special char');
                               }
 
                               return null;
@@ -213,37 +371,42 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               final confirmPassword = value!.trim();
 
                               if (confirmPassword.isEmpty) {
-                                return 'Confirm password is required';
+                                return tr('Confirm password is required');
                               }
 
                               if (confirmPassword !=
                                   passwordController.text.trim()) {
-                                return 'Passwords do not match';
+                                return tr('Passwords do not match');
                               }
 
                               return null;
                             },
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Password: 8-15 chars, uppercase, lowercase, special character',
+                          AppText(
+                            'Password: At least 8 chars, uppercase, lowercase, number, special character',
                             style: TextStyle(
                               fontSize: 10,
-                              color: Colors.black54,
+                              color: AppColors.muted(context),
                             ),
                           ),
                           const SizedBox(height: 16),
                           Center(
                             child: SizedBox(
                               width: 135,
-                              height: 42,
                               child: ElevatedButton(
-                                onPressed: loading ? null : register,
+                                onPressed:
+                                    loading || (linkSent && !emailConfirmed)
+                                        ? null
+                                        : register,
                                 style: ElevatedButton.styleFrom(
+                                  minimumSize: const Size(0, 44),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
                                   backgroundColor: brown,
                                   elevation: 0,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(7),
+                                    borderRadius: BorderRadius.circular(18),
                                   ),
                                 ),
                                 child: loading
@@ -255,8 +418,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           color: Colors.white,
                                         ),
                                       )
-                                    : const Text(
-                                        'Sign up',
+                                    : const AppText(
+                                        'Register',
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.bold,
@@ -265,6 +428,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             ),
                           ),
+                          if (linkSent && !emailConfirmed) ...[
+                            const AppText(
+                                'Waiting for your email confirmation. You can open it on another device.'),
+                            TextButton(
+                              onPressed: loading ? null : _cancelWaiting,
+                              child: const AppText('Cancel request'),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -274,14 +445,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 
   Widget label(String text) {
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
-      child: Text(
+      child: AppText(
         text,
         style: const TextStyle(fontSize: 14),
       ),
@@ -293,93 +464,77 @@ class _RegisterScreenState extends State<RegisterScreen> {
     required String hint,
     required String? Function(String?) validator,
     TextInputType keyboard = TextInputType.text,
+    bool readOnly = false,
   }) {
     return TextFormField(
       controller: controller,
       keyboardType: keyboard,
-      validator: validator,
+      readOnly: readOnly,
+      validator: (value) => trError(validator(value)),
       autovalidateMode: AutovalidateMode.onUserInteraction,
       decoration: InputDecoration(
         isDense: true,
-        hintText: hint,
+        hintText: trError(hint),
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 6,
-        ),
-        border: const OutlineInputBorder(borderRadius: BorderRadius.zero),
+        fillColor: AppColors.field(context),
+        contentPadding: prototypeFieldPadding,
+        border: prototypeFieldBorder,
         errorStyle: const TextStyle(
           fontSize: 10,
-          height: 0.9,
+          height: 1.2,
         ),
       ),
     );
   }
 
-  Widget phoneField() {
-    return TextFormField(
-      controller: mobileController,
-      keyboardType: TextInputType.number,
-      maxLength: 8,
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(8),
-        TextInputFormatter.withFunction((oldValue, newValue) {
-          final text = newValue.text;
-
-          if (text.isEmpty) {
-            return newValue;
-          }
-
-          if (!text.startsWith('7') && !text.startsWith('9')) {
-            return oldValue;
-          }
-
-          return newValue;
-        }),
-      ],
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      validator: (value) {
-        final phone = value!.trim();
-
-        if (phone.isEmpty) {
-          return 'Mobile number is required';
-        }
-
-        if (!RegExp(r'^[79][0-9]{7}$').hasMatch(phone)) {
-          return 'Number must start with 7 or 9 and contain 8 digits';
-        }
-
-        return null;
-      },
-      decoration: const InputDecoration(
-        isDense: true,
-        prefixIcon: Padding(
-            padding: EdgeInsets.only(left: 8, right: 4), child: Text('+968 ')),
-        prefixIconConstraints: BoxConstraints(minWidth: 0, minHeight: 0),
-        counterText: '',
-        hintText: '',
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 6,
+  Widget phoneField() => Column(children: [
+        Material(
+            color: Colors.transparent,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: AppText(
+                  '${phoneCountry.getTranslatedName(context) ?? phoneCountry.name} (+${phoneCountry.phoneCode})',
+                  style: const TextStyle(fontSize: 14)),
+              trailing: const Icon(Icons.arrow_drop_down),
+              onTap: () => showCountryPicker(
+                  context: context,
+                  showPhoneCode: true,
+                  onSelect: (country) => setState(() {
+                        phoneCountry = country;
+                        mobileController.clear();
+                      })),
+            )),
+        TextFormField(
+          controller: mobileController,
+          keyboardType: TextInputType.phone,
+          maxLength: phoneCountry.countryCode == 'OM' ? 8 : 15,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return tr('Mobile number is required');
+            }
+            if (internationalMobile(value, phoneCountry.countryCode) == null) {
+              return phoneCountry.countryCode == 'OM'
+                  ? 'Enter a valid 8-digit Oman mobile number'
+                  : 'Enter a valid mobile number for ${phoneCountry.name}';
+            }
+            return null;
+          },
+          decoration: InputDecoration(
+            prefixText: '+${phoneCountry.phoneCode} ',
+            helperText: phoneCountry.countryCode == 'OM'
+                ? '8 digits'
+                : 'Local mobile number without country code',
+            helperMaxLines: 2,
+            errorMaxLines: 3,
+            filled: true,
+            fillColor: AppColors.field(context),
+            border: prototypeFieldBorder,
+            contentPadding: prototypeFieldPadding,
+          ),
         ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.zero),
-        errorBorder: OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.red, width: 1.5),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderSide: BorderSide(color: Colors.red, width: 1.5),
-        ),
-        errorStyle: TextStyle(
-          fontSize: 10,
-          height: 0.9,
-        ),
-      ),
-    );
-  }
+      ]);
 
   Widget passwordField({
     required TextEditingController controller,
@@ -390,21 +545,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return TextFormField(
       controller: controller,
       obscureText: hide,
-      validator: validator,
+      validator: (value) => trError(validator(value)),
       autovalidateMode: AutovalidateMode.onUserInteraction,
       decoration: InputDecoration(
         isDense: true,
-        hintText: '',
+        hintText: trError(''),
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 8,
-          vertical: 6,
-        ),
-        border: const OutlineInputBorder(borderRadius: BorderRadius.zero),
+        fillColor: AppColors.field(context),
+        contentPadding: prototypeFieldPadding,
+        border: prototypeFieldBorder,
         errorStyle: const TextStyle(
           fontSize: 10,
-          height: 0.9,
+          height: 1.2,
         ),
         suffixIconConstraints:
             const BoxConstraints(minWidth: 32, minHeight: 32),

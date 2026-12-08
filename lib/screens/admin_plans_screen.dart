@@ -1,3 +1,6 @@
+import '../widgets/fashion_backdrop.dart';
+import '../services/app_language.dart';
+import '../constants/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'admin_dashboard_screen.dart';
@@ -11,9 +14,9 @@ class AdminPlansScreen extends StatefulWidget {
 }
 
 class _AdminPlansScreenState extends State<AdminPlansScreen> {
-  static const bg = Color(0xFFD5DBCD);
-  static const brown = Color(0xFF574543);
-  static const purple = Color(0xFF51227D);
+  static const bg = Color(0xFFFAF0F3);
+  static const brown = Color(0xFF85465F);
+  static const purple = Color(0xFF914C6A);
 
   final nameController = TextEditingController();
   final priceController = TextEditingController();
@@ -73,12 +76,30 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
       return;
     }
 
+    final price = double.tryParse(priceController.text.trim());
+    final duration = RegExp(r'^(\d+)\s*months?$', caseSensitive: false)
+        .firstMatch(durationController.text.trim());
+    if (price == null ||
+        !price.isFinite ||
+        price <= 0 ||
+        !RegExp(r'^\d+(\.\d{1,3})?$').hasMatch(priceController.text.trim())) {
+      showMessage('Enter a positive price, with at most 3 decimal places.');
+      return;
+    }
+    if (duration == null ||
+        int.parse(duration[1]!) < 1 ||
+        int.parse(duration[1]!) > 120) {
+      showMessage(
+          'Enter a duration from 1 month to 120 months, for example 6 Months.');
+      return;
+    }
     try {
       setState(() => loading = true);
 
       final data = {
         'name': nameController.text.trim(),
-        'price': double.tryParse(priceController.text.trim()) ?? 0,
+        'price': price,
+        'durationMonths': int.parse(duration[1]!),
         'duration': durationController.text.trim(),
         'features': featuresController.text.trim(),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -94,10 +115,13 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
 
         showMessage('Plan added successfully');
       } else {
-        await (widget.firestore ?? FirebaseFirestore.instance)
-            .collection('plans')
-            .doc(editingId)
-            .update(data);
+        final db = widget.firestore ?? FirebaseFirestore.instance;
+        final batch = db.batch();
+        // Publish a new catalogue entry; purchased subscription snapshots stay intact.
+        batch.set(db.collection('plans').doc(),
+            {...data, 'createdAt': FieldValue.serverTimestamp()});
+        batch.delete(db.collection('plans').doc(editingId));
+        await batch.commit();
 
         showMessage('Plan updated successfully');
       }
@@ -130,21 +154,21 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Delete Plan'),
-          content: Text('Delete "$name"?'),
+          title: const AppText('Delete Plan'),
+          content: AppText('Delete "$name"?'),
           actions: [
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
               },
-              child: const Text('Cancel'),
+              child: const AppText('Cancel'),
             ),
             TextButton(
               onPressed: () async {
                 Navigator.pop(context);
                 await deletePlan(id);
               },
-              child: const Text('Delete'),
+              child: const AppText('Delete'),
             ),
           ],
         );
@@ -155,7 +179,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
   void showMessage(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(text),
+        content: AppText(text),
         backgroundColor: brown,
       ),
     );
@@ -172,11 +196,13 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppLanguage.watch(context);
     final showForm = showAddForm || editingId != null;
 
     return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
+      backgroundColor: AppColors.page(context, bg),
+      body: FashionBackdrop(
+          child: SafeArea(
         child: SingleChildScrollView(
           child: Center(
             child: SizedBox(
@@ -184,7 +210,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
               child: Column(
                 children: [
                   const SizedBox(height: 28),
-                  const Text(
+                  const AppText(
                     'Subscription Plans',
                     style: TextStyle(
                       fontSize: 24,
@@ -203,7 +229,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                       ),
-                      child: const Text(
+                      child: const AppText(
                         'Add New Plan',
                         style: TextStyle(
                           color: Colors.white,
@@ -235,7 +261,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                       if (plans.isEmpty) {
                         return const Padding(
                           padding: EdgeInsets.all(20),
-                          child: Text('No plans yet'),
+                          child: AppText('No plans yet'),
                         );
                       }
 
@@ -257,7 +283,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
             ),
           ),
         ),
-      ),
+      )),
       bottomNavigationBar: adminBottomNav(context, 2),
     );
   }
@@ -267,7 +293,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
       width: 295,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F4F4),
+        color: AppColors.panel(context, const Color(0xFFFFFAF8)),
         borderRadius: BorderRadius.circular(30),
         border: Border.all(
           color: editingId == null ? Colors.transparent : brown,
@@ -277,7 +303,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          AppText(
             editingId == null ? 'Add New Plan' : 'Edit Selected Plan',
             style: const TextStyle(
               fontSize: 19,
@@ -295,11 +321,12 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
           TextField(
             controller: featuresController,
             maxLines: 4,
-            decoration: const InputDecoration(
-              hintText: 'Unlimited try-ons\nSave your looks\nNo watermark',
+            decoration: InputDecoration(
+              hintText:
+                  trError('Unlimited try-ons\nSave your looks\nNo watermark'),
               filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(),
+              fillColor: AppColors.field(context),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 14),
@@ -320,7 +347,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                             strokeWidth: 2,
                           ),
                         )
-                      : Text(
+                      : AppText(
                           editingId == null ? 'Add' : 'Update',
                           style: const TextStyle(color: Colors.white),
                         ),
@@ -330,7 +357,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: clearForm,
-                  child: const Text('Cancel'),
+                  child: const AppText('Cancel'),
                 ),
               ),
             ],
@@ -357,7 +384,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F4F4),
+        color: AppColors.panel(context, const Color(0xFFFFFAF8)),
         borderRadius: BorderRadius.circular(25),
         border: Border.all(
           color: editingId == id ? brown : Colors.transparent,
@@ -369,14 +396,14 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.workspace_premium,
-                color: purple,
+                color: AppColors.accent(context, purple),
                 size: 28,
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
+                child: AppText(
                   name,
                   style: const TextStyle(
                     fontSize: 18,
@@ -385,14 +412,14 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                 ),
               ),
               IconButton(
-                tooltip: 'Edit plan',
+                tooltip: tr('Edit plan'),
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 48),
                 padding: EdgeInsets.zero,
                 onPressed: () => fillForm(id, data),
                 icon: const Icon(Icons.edit),
               ),
               IconButton(
-                tooltip: 'Delete plan',
+                tooltip: tr('Delete plan'),
                 constraints: const BoxConstraints(minWidth: 36, minHeight: 48),
                 padding: EdgeInsets.zero,
                 onPressed: () => confirmDelete(id, name),
@@ -401,7 +428,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
+          AppText(
             '$price OMR / $duration',
             style: const TextStyle(
               fontSize: 16,
@@ -409,7 +436,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
+          AppText(
             features,
             style: const TextStyle(fontSize: 13),
           ),
@@ -421,7 +448,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
   Widget label(String text) {
     return Padding(
       padding: const EdgeInsets.only(top: 8, bottom: 4),
-      child: Text(text),
+      child: AppText(text),
     );
   }
 
@@ -429,9 +456,9 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     return TextField(
       controller: controller,
       decoration: InputDecoration(
-        hintText: hint,
+        hintText: trError(hint),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppColors.field(context),
         border: const OutlineInputBorder(),
       ),
     );

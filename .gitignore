@@ -30,6 +30,8 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+/output/
+/android/app/google-services.json
 node_modules/
 .firebase/
 firebase-debug.log
@@ -46,3 +48,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local credentials and generated review artifacts
+.env
+.env.*
+*.pem
+*service-account*.json
+functions/audit.json
+
+/android/.kotlin/

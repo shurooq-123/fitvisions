@@ -1,3 +1,6 @@
+import 'package:fitvisions/constants/app_theme.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:fitvisions/services/app_language.dart';
 // Firestore SDK interfaces are mocked only for isolated UI tests.
 // ignore_for_file: subtype_of_sealed_class
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -30,6 +33,9 @@ import 'package:fitvisions/screens/personal_cloth_measurement_screen.dart';
 import 'package:fitvisions/screens/payment_screen.dart';
 import 'package:fitvisions/screens/feedback_screen.dart';
 import 'package:fitvisions/screens/about_screen.dart';
+import 'package:fitvisions/main.dart';
+import 'package:fitvisions/services/appearance.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LayoutFirestore extends Mock implements FirebaseFirestore {}
 
@@ -63,6 +69,29 @@ DocumentSnapshot avatarRecord() {
 }
 
 void main() {
+  setUpAll(() async {
+    final font = FontLoader('TimesNewRoman')..addFont(rootBundle.load('assets/fonts/times.ttf'));
+    await font.load();
+    await (FontLoader('serif')..addFont(rootBundle.load('assets/fonts/times.ttf'))).load();
+  });
+  testWidgets('appearance changes the app theme and persists on the device',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => Appearance.setDark(false));
+    await Appearance.load();
+    await tester.pumpWidget(const FitVisionsApp());
+    await tester.pumpAndSettle();
+    final welcome = find.byType(WelcomeScreen);
+    expect(Theme.of(tester.element(welcome)).brightness, Brightness.light);
+    await Appearance.setDark(true);
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(welcome)).brightness, Brightness.dark);
+    Appearance.mode.value = ThemeMode.light;
+    await Appearance.load();
+    await tester.pumpAndSettle();
+    expect(Theme.of(tester.element(welcome)).brightness, Brightness.dark);
+  });
+
   final firestore = LayoutFirestore();
   for (final entry in {
     'plans': [
@@ -128,6 +157,70 @@ void main() {
       }
     }
   });
+  testWidgets('total users opens a filterable list with the latest plan',
+      (tester) async {
+    final db = LayoutFirestore();
+    final users = LayoutCollection();
+    final payments = LayoutCollection();
+    when(() => db.collection('users')).thenReturn(users);
+    when(() => db.collection('payments')).thenReturn(payments);
+    when(() => users.snapshots()).thenAnswer((_) => Stream.value(records([
+          {'firstName': 'Sara', 'lastName': 'Ali'},
+          {'firstName': 'Omar', 'lastName': 'Khan'},
+          {'firstName': 'Amal', 'lastName': 'Said'},
+        ])));
+    when(() => payments.snapshots()).thenAnswer((_) => Stream.value(records([
+          {
+            'uid': 'sample-0',
+            'amount': 3,
+            'status': 'pending',
+            'createdAt': Timestamp.fromDate(DateTime.utc(2026, 11, 1, 9)),
+          },
+          {
+            'uid': 'sample-0',
+            'amount': 3,
+            'status': 'pending',
+            'createdAt': Timestamp.fromDate(DateTime.utc(2026, 11, 2, 10)),
+          },
+          {
+            'uid': 'sample-1',
+            'amount': 7,
+            'status': 'pending',
+            'createdAt': Timestamp.fromDate(DateTime.utc(2026, 11, 3, 11, 30)),
+          },
+          {'uid': 'sample-1', 'amount': 7, 'status': 'selected'},
+        ])));
+
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester
+        .pumpWidget(MaterialApp(home: AdminDashboardScreen(firestore: db)));
+    await tester.pumpAndSettle();
+    expect(find.text('Subscription History'), findsNothing);
+    expect(find.text('Subscribers by plan'), findsNothing);
+    expect(find.text('13.00 OMR'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    await tester.tap(find.text('Total Users'));
+    await tester.pumpAndSettle();
+    expect(find.text('Basic Plan · 3 OMR · 1 month'), findsOneWidget);
+    expect(find.text('Premium Plan · 7 OMR · 6 months'), findsOneWidget);
+    expect(find.text('Nov 2, 2026 · 14:00'), findsOneWidget);
+    expect(find.text('Nov 3, 2026 · 15:30'), findsOneWidget);
+    expect(find.text('Nov 1, 2026 · 13:00'), findsNothing);
+    expect(find.text('Amal Said'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, '3 OMR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sara Ali'), findsOneWidget);
+    expect(find.text('Omar Khan'), findsNothing);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'No plan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Amal Said'), findsOneWidget);
+    expect(find.text('Sara Ali'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   final screens = <String, Widget>{
     'welcome': const WelcomeScreen(),
     'login': const LoginScreen(),
@@ -166,19 +259,36 @@ void main() {
         AvatarScreen(measurements: SynchronousFuture(avatarRecord())),
   };
   for (final entry in screens.entries) {
-    for (final height in [640.0, 800.0]) {
-      testWidgets('${entry.key} fits a narrow phone at $height',
+    for (final (width, height, scale, suffix) in [
+      (360.0, 640.0, 1.0, '-compact'),
+      (360.0, 800.0, 1.0, ''),
+      (320.0, 640.0, 1.35, '-large-text'),
+      (568.0, 320.0, 1.0, '-landscape'),
+      (360.0, 800.0, 1.0, '-dark'),
+      (320.0, 640.0, 1.35, '-arabic'),
+    ]) {
+      testWidgets(
+          '${entry.key} fits ${width.toInt()}×${height.toInt()} at text scale $scale$suffix',
           (tester) async {
-        tester.view.physicalSize = Size(360, height);
+        tester.view.physicalSize = Size(width, height);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
+        AppLanguage.locale.value = Locale(suffix == '-arabic' ? 'ar' : 'en');
+        addTearDown(() => AppLanguage.locale.value = const Locale('en'));
         final key = GlobalKey();
         await tester.pumpWidget(RepaintBoundary(
             key: key,
             child: MaterialApp(
+                locale: AppLanguage.locale.value,
+                supportedLocales: const [Locale('en'), Locale('ar')],
+                localizationsDelegates: GlobalMaterialLocalizations.delegates,
                 debugShowCheckedModeBanner: false,
-                theme: ThemeData(useMaterial3: false, fontFamily: 'sans-serif'),
+                theme: fashionTheme(suffix == '-dark' ? Brightness.dark : Brightness.light),
+                builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: TextScaler.linear(scale)),
+                    child: child!),
                 home: entry.value)));
         await tester.pumpAndSettle();
         await tester.runAsync(() async {
@@ -197,8 +307,7 @@ void main() {
             final image = await boundary.toImage();
             final bytes =
                 await image.toByteData(format: ui.ImageByteFormat.png);
-            await File(
-                    '$output/${entry.key}${height == 800 ? '' : '-compact'}.png')
+            await File('$output/${entry.key}$suffix.png')
                 .writeAsBytes(bytes!.buffer.asUint8List());
             image.dispose();
           });

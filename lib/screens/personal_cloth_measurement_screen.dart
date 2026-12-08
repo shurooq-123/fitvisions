@@ -1,3 +1,8 @@
+import '../services/avatar_generation_navigation.dart';
+import '../services/ai_generation_service.dart';
+import 'photo_editor_screen.dart';
+import '../services/app_language.dart';
+import '../constants/app_colors.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,13 +12,11 @@ import '../services/app_data_service.dart';
 import '../widgets/prototype_ui.dart';
 import 'ai_generation_screen.dart';
 import '../services/avatar_prompt.dart';
+import '../services/body_size_presets.dart';
 import '../widgets/measurement_guide.dart';
-import '../widgets/clothing_library.dart';
 
 class PersonalClothMeasurementScreen extends StatefulWidget {
-  const PersonalClothMeasurementScreen({super.key, this.initialClothing, this.outfitDetails = ''});
-  final String? initialClothing;
-  final String outfitDetails;
+  const PersonalClothMeasurementScreen({super.key});
 
   @override
   State<PersonalClothMeasurementScreen> createState() =>
@@ -22,53 +25,71 @@ class PersonalClothMeasurementScreen extends StatefulWidget {
 
 class _PersonalClothMeasurementScreenState
     extends State<PersonalClothMeasurementScreen> {
-  static const brown = Color(0xFF574543);
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AvatarGenerationNavigation.resume(context);
+    });
+  }
 
-  final heightController = TextEditingController();
-  final weightController = TextEditingController();
-  final chestController = TextEditingController();
-  final waistController = TextEditingController();
-  final hipController = TextEditingController();
+  static const brown = Color(0xFF85465F);
+
+  Map<String, String> bodyMeasurements = {};
+  String? selectedSize;
+  bool inches = false;
 
   File? clothImage;
   File? personalImage;
+  AvatarGender? gender;
   String? savedClothPath;
   String? savedPersonalPath;
 
   bool loading = false;
-  @override
-  void initState() {
-    super.initState();
-    if (widget.initialClothing != null) {
-      clothImage = File(widget.initialClothing!);
-      savedClothPath = widget.initialClothing;
-    }
-  }
-
   Future<void> pickClothImage() => pickImage('cloth');
   Future<void> pickPersonalImage() => pickImage('personal');
 
   Future<void> pickImage(String kind) async {
     if (loading) return;
-    final image = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (image == null || !mounted) return;
     setState(() => loading = true);
     try {
-      final path = await AppDataService.saveImage(image.path, kind);
+      final source = await showModalBottomSheet<ImageSource>(
+          context: context,
+          builder: (context) => SafeArea(
+                  child: Wrap(children: [
+                ListTile(
+                    leading: const Icon(Icons.photo_library),
+                    title: const AppText('Album'),
+                    onTap: () => Navigator.pop(context, ImageSource.gallery)),
+              ])));
+      if (source == null) return;
+      final image = await ImagePicker().pickImage(
+          source: source, maxWidth: 2048, maxHeight: 2048, imageQuality: 90);
+      if (image == null || !mounted) return;
+      final edited = await editPhoto(context, image.path);
+      if (edited == null || !mounted) return;
+      if (kind == 'personal' &&
+          !await AiGenerationService.validFacePhoto(
+              await File(edited).readAsBytes())) {
+        if (mounted) showMessage('Please upload a clear photo of one face.');
+        return;
+      }
+      final path = await AppDataService.saveImage(edited, kind);
       if (!mounted) return;
       setState(() {
         if (kind == 'cloth') {
-          clothImage = File(image.path);
+          clothImage = File(path.startsWith('gs://') ? edited : path);
           savedClothPath = path;
         } else {
-          personalImage = File(image.path);
+          personalImage = File(path.startsWith('gs://') ? edited : path);
           savedPersonalPath = path;
         }
       });
     } catch (_) {
       if (mounted) {
-        showMessage(
-            'Could not save the image. Check your connection and storage setup.');
+        showMessage(kind == 'personal'
+            ? 'Could not verify the face photo. Check AI connection and try again.'
+            : 'Could not save the image. Check your connection and storage setup.');
       }
     } finally {
       if (mounted) setState(() => loading = false);
@@ -76,31 +97,24 @@ class _PersonalClothMeasurementScreenState
   }
 
   Future<void> saveData() async {
-    if (heightController.text.trim().isEmpty ||
-        weightController.text.trim().isEmpty ||
-        chestController.text.trim().isEmpty ||
-        waistController.text.trim().isEmpty ||
-        hipController.text.trim().isEmpty) {
-      showMessage('Please enter all measurements');
-      return;
-    }
-
-    final values = [
-      heightController,
-      weightController,
-      chestController,
-      waistController,
-      hipController
-    ].map((c) => double.tryParse(c.text.trim())).toList();
-    if (values.any((v) => v == null || !v.isFinite || v <= 0) ||
-        values[0]! > 250 ||
-        values[1]! > 400 ||
-        values.skip(2).any((v) => v! > 300)) {
+    if (loading) return;
+    final measurements = {
+      for (final entry in bodyMeasurements.entries)
+        if (entry.value.isNotEmpty) entry.key: entry.value,
+    };
+    if (!validAvatarMeasurements(measurements)) {
       showMessage(
-          'Enter valid positive measurements: height/chest/waist/hips in cm and weight in kg.');
+          'Enter a height of 50–250 cm and valid chest, waist and hip measurements. Shoulder width is optional.');
       return;
     }
-
+    if (clothImage == null) {
+      showMessage('Choose a clothing image from your album.');
+      return;
+    }
+    if (gender == null) {
+      showMessage('Select Female or Male.');
+      return;
+    }
     try {
       setState(() => loading = true);
 
@@ -111,11 +125,11 @@ class _PersonalClothMeasurementScreenState
               : personalImage == null
                   ? 'clothOnly'
                   : 'personalAndCloth',
-          'height': heightController.text.trim(),
-          'weight': weightController.text.trim(),
-          'chest': chestController.text.trim(),
-          'waist': waistController.text.trim(),
-          'hip': hipController.text.trim(),
+          'height': measurements['Height'],
+          'chest': measurements['Chest'],
+          'waist': measurements['Waist'],
+          'hip': measurements['Hips'],
+          'shoulders': measurements['Shoulders'],
           'clothImagePath': savedClothPath,
           'personalImagePath': savedPersonalPath,
         },
@@ -127,34 +141,29 @@ class _PersonalClothMeasurementScreenState
         'Measurements saved successfully',
       );
 
-      final paths = [
-        if (clothImage != null) clothImage!.path,
-        if (personalImage != null) personalImage!.path
-      ];
-      final measurements = {
-        'Height': heightController.text.trim(),
-        'Weight': weightController.text.trim(),
-        'Chest': chestController.text.trim(),
-        'Waist': waistController.text.trim(),
-        'Hips': hipController.text.trim()
-      };
       Navigator.push(
           context,
           MaterialPageRoute(
               builder: (_) => AiGenerationScreen(
-                    title: 'Generate Avatar',
-                    avatar: true,
-                    outfitDetails: widget.outfitDetails,
-                    photos: paths,
-                    measurements: measurements,
-                    clothingPhoto: clothImage?.path,
-                    personalPhoto: personalImage?.path,
-                    prompt: avatarPrompt(measurements,
-                        clothing: clothImage != null,
-                        person: personalImage != null),
-                  )));
+                  title: 'Generate Avatar',
+                  measuredBodyReference: true,
+                  avatar: true,
+                  autoGenerate: true,
+                  photos: [
+                    if (clothImage != null) clothImage!.path,
+                    if (personalImage != null) personalImage!.path
+                  ],
+                  measurements: measurements,
+                  measurementsInInches: inches,
+                  clothingPhoto: clothImage?.path,
+                  avatarGender: gender,
+                  size: selectedSize,
+                  personalPhoto: personalImage?.path,
+                  prompt: avatarPrompt(measurements,
+                      clothing: clothImage != null,
+                      person: personalImage != null))));
     } catch (e) {
-      showMessage(e.toString());
+      if (mounted) showMessage(e.toString());
     } finally {
       if (mounted) {
         setState(() => loading = false);
@@ -165,134 +174,126 @@ class _PersonalClothMeasurementScreenState
   void showMessage(String text) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(text),
+        content: AppText(text),
         backgroundColor: brown,
       ),
     );
   }
 
   @override
-  void dispose() {
-    heightController.dispose();
-    weightController.dispose();
-    chestController.dispose();
-    waistController.dispose();
-    hipController.dispose();
-
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => PrototypePage(
-          child: Column(children: [
-        const PrototypeLogo(width: 190, symbolOnly: true),
-        const SizedBox(height: 20),
-        const Text('Generate Avatar',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 24),
-        const Text(
-            'Hover over or tap a measurement name for help. Photos are optional; without a personal photo we create a synthetic 3D-style avatar.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12)),
-        const SizedBox(height: 12),
-        PrototypePanel(
-            child: Column(children: [
-          measurementRow('Height', heightController, '175 cm'),
-          measurementRow('Weight', weightController, '55 kg'),
-          measurementRow('Chest', chestController, '96 cm'),
-          measurementRow('Waist', waistController, '75 cm'),
-          measurementRow('Hips', hipController, '75 cm'),
-          uploadRow('Clothing photo\n(optional)', clothImage, pickClothImage),
-          TextButton.icon(
-            icon: const Icon(Icons.checkroom),
-            label: const Text('Choose a ready-made outfit'),
-            onPressed: loading
-                ? null
-                : () async {
-                    final path = await chooseClothingTemplate(context);
-                    if (path == null || !mounted) return;
-                    setState(() {
-                      clothImage = File(path);
-                      savedClothPath = path;
-                    });
-                  },
+  Widget build(BuildContext context) => AppLanguage.observe(
+      context,
+      () => PrototypePage(
+              child: Column(children: [
+            const PrototypeLogo(width: 225),
+            const SizedBox(height: 12),
+            const AppText('Generate Avatar',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            PrototypePanel(
+                child: Column(children: [
+              BodyMeasurements(
+                avatarSizing: true,
+                gender: gender,
+                onChanged: (values) => bodyMeasurements = values,
+                onSize: (size) => selectedSize = size,
+                onUnitChanged: (value) => inches = value,
+                afterFields: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: DropdownButtonFormField<AvatarGender>(
+                    initialValue: gender,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: tr('Gender'),
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                          value: AvatarGender.female, child: AppText('Female')),
+                      DropdownMenuItem(
+                          value: AvatarGender.male, child: AppText('Male')),
+                    ],
+                    onChanged: loading
+                        ? null
+                        : (value) => setState(() => gender = value),
+                  ),
+                ),
+              ),
+              photoBox('Clothing image', clothImage, pickClothImage),
+              const SizedBox(height: 10),
+              photoBox('Personal photo (optional)', personalImage,
+                  pickPersonalImage),
+              const SizedBox(height: 22),
+              PrototypeButton(loading ? 'Saving...' : 'Generate',
+                  onPressed: loading ? null : saveData),
+            ])),
+          ])));
+  Widget photoBox(String label, File? file, VoidCallback pick) => Material(
+        color: AppColors.panel(context, Colors.white),
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: AppColors.muted(context, Colors.black26)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: loading ? null : pick,
+          child: SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(children: [
+                Row(children: [
+                  Icon(Icons.photo_library_outlined,
+                      color: AppColors.ink(context, prototypeBrown)),
+                  const SizedBox(width: 8),
+                  Expanded(child: AppText(label)),
+                ]),
+                if (file != null) ...[
+                  const SizedBox(height: 8),
+                  Image.file(file, height: 110),
+                  Wrap(children: [
+                    TextButton.icon(
+                        icon: const Icon(Icons.zoom_in),
+                        label: const AppText('Zoom preview'),
+                        onPressed: () => showDialog(
+                            context: context,
+                            builder: (context) => Dialog(
+                                    child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                      SizedBox(
+                                          height: MediaQuery.sizeOf(context)
+                                                  .height *
+                                              .6,
+                                          child: InteractiveViewer(
+                                              minScale: .5,
+                                              maxScale: 5,
+                                              child: Image.file(file))),
+                                      TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context),
+                                          child: const AppText('Close'))
+                                    ])))),
+                    TextButton.icon(
+                        icon: const Icon(Icons.delete_outline),
+                        label: const AppText('Remove'),
+                        onPressed: loading
+                            ? null
+                            : () => setState(() {
+                                  if (label.startsWith('Clothing')) {
+                                    clothImage = null;
+                                    savedClothPath = null;
+                                  } else {
+                                    personalImage = null;
+                                    savedPersonalPath = null;
+                                  }
+                                })),
+                  ]),
+                ],
+              ]),
+            ),
           ),
-          if (clothImage != null) ...[
-            if (clothingTemplates.containsKey(clothImage!.path))
-              Image.asset(clothImage!.path, height: 160)
-            else
-              Image.file(clothImage!, height: 160),
-            TextButton(
-                onPressed: loading
-                    ? null
-                    : () => setState(() {
-                          clothImage = null;
-                          savedClothPath = null;
-                        }),
-                child: const Text('Remove clothing photo')),
-          ],
-          uploadRow(
-              'Personal photo\n(optional)', personalImage, pickPersonalImage),
-          if (personalImage != null)
-            TextButton(
-                onPressed: loading
-                    ? null
-                    : () => setState(() {
-                          personalImage = null;
-                          savedPersonalPath = null;
-                        }),
-                child: const Text('Remove personal photo')),
-          const SizedBox(height: 22),
-          PrototypeButton(loading ? 'Saving...' : 'Generate',
-              onPressed: loading ? null : saveData),
-        ])),
-        if (!AppDataService.cloudImagesEnabled)
-          const Padding(
-              padding: EdgeInsets.only(top: 10),
-              child: Text(
-                  'Selected photos are sent to Cloudflare only when you confirm AI generation.',
-                  style: TextStyle(fontSize: 11))),
-        const MeasurementGuide(),
-      ]));
-  Widget measurementRow(
-          String label, TextEditingController controller, String hint) =>
-      Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: Row(children: [
-            SizedBox(width: 92, child: MeasurementLabel(label)),
-            Expanded(
-                child: SizedBox(
-                    height: 34,
-                    child: TextField(
-                        controller: controller,
-                        keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
-                        textAlign: TextAlign.center,
-                        decoration: InputDecoration(
-                            hintText: hint,
-                            filled: true,
-                            fillColor: Colors.white,
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 6),
-                            border: const OutlineInputBorder(
-                                borderRadius: BorderRadius.zero)))))
-          ]));
-  Widget uploadRow(String label, File? file, VoidCallback pick) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(children: [
-        SizedBox(width: 92, child: Text(label)),
-        Expanded(
-            child: InkWell(
-                onTap: loading ? null : pick,
-                child: Container(
-                    height: 34,
-                    decoration: BoxDecoration(
-                        color: Colors.white,
-                        border: Border.all(color: Colors.black54)),
-                    child: Icon(
-                        file == null ? Icons.upload_outlined : Icons.check,
-                        size: 20,
-                        color: prototypeBrown))))
-      ]));
+        ),
+      );
 }

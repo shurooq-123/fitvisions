@@ -1,4 +1,8 @@
+import '../widgets/fashion_backdrop.dart';
+import '../services/app_language.dart';
+import '../constants/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../widgets/prototype_ui.dart';
 
 import '../services/auth_service.dart';
 import '../services/login_notification_service.dart';
@@ -12,8 +16,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const bg = Color(0xFFCED1C6);
-  static const brown = Color(0xFF574543);
+  static const bg = Color(0xFFFAF0F3);
+  static const brown = Color(0xFF85465F);
 
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
@@ -46,18 +50,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final emailSent = await LoginNotificationService.send();
       if (!mounted) return;
-      if (!emailSent) showMessage('Signed in, but the login email could not be sent.');
+      if (!emailSent)
+        showMessage('Signed in, but the login email could not be sent.');
 
       if (role == 'admin') {
-        Navigator.pushReplacementNamed(
-          context,
-          '/adminDashboard',
-        );
+        Navigator.pushNamedAndRemoveUntil(
+            context, '/adminDashboard', (_) => false);
       } else {
-        Navigator.pushReplacementNamed(
-          context,
-          '/home',
-        );
+        Navigator.pushNamedAndRemoveUntil(context, '/home', (_) => false);
       }
     } catch (e) {
       if (mounted) showMessage(AuthService.errorMessage(e));
@@ -71,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: AppText(message),
         backgroundColor: brown,
       ),
     );
@@ -86,14 +86,17 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppLanguage.watch(context);
     return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
+      backgroundColor: AppColors.page(context, bg),
+      body: FashionBackdrop(
+          child: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
           child: SizedBox(
             width: 320,
             child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
               child: Column(
                 children: [
                   const CustomBackButton(),
@@ -111,27 +114,29 @@ class _LoginScreenState extends State<LoginScreen> {
                       26,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEFEFEF),
-                      borderRadius: BorderRadius.circular(58),
+                      color: AppColors.panel(context),
+                      borderRadius: BorderRadius.circular(24),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Center(
-                          child: Text(
+                          child: AppText(
                             'LOGIN',
                             style: TextStyle(fontSize: 21),
                           ),
                         ),
                         const SizedBox(height: 24),
                         label('Email'),
+                        const SizedBox(height: 5),
                         field(
                           emailController,
                           'name@gmail.com',
                           keyboard: TextInputType.emailAddress,
                         ),
-                        const SizedBox(height: 26),
+                        const SizedBox(height: 14),
                         label('Password'),
+                        const SizedBox(height: 5),
                         passwordField(),
                         const SizedBox(height: 8),
                         Align(
@@ -143,10 +148,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 '/forgot',
                               );
                             },
-                            child: const Text(
+                            child: AppText(
                               'Forget Password ?',
                               style: TextStyle(
-                                color: Colors.black87,
+                                color: AppColors.ink(context, Colors.black87),
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -157,14 +162,16 @@ class _LoginScreenState extends State<LoginScreen> {
                         Center(
                           child: SizedBox(
                             width: 135,
-                            height: 42,
                             child: ElevatedButton(
                               onPressed: loading ? null : login,
                               style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(0, 44),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 8),
                                 backgroundColor: brown,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(7),
+                                  borderRadius: BorderRadius.circular(18),
                                 ),
                               ),
                               child: loading
@@ -176,7 +183,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Text(
+                                  : const AppText(
                                       'LOGIN',
                                       style: TextStyle(
                                         color: Colors.white,
@@ -195,10 +202,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                 '/register',
                               );
                             },
-                            child: const Text(
+                            child: const AppText(
                               'Don’t have an account? Sign Up',
+                              textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Colors.blue,
+                                color: Color(0xFF85465F),
                                 fontSize: 13,
                               ),
                             ),
@@ -212,12 +220,12 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 
   Widget label(String text) {
-    return Text(
+    return AppText(
       text,
       style: const TextStyle(fontSize: 14),
     );
@@ -228,49 +236,39 @@ class _LoginScreenState extends State<LoginScreen> {
     String hint, {
     TextInputType keyboard = TextInputType.text,
   }) {
-    return SizedBox(
-      height: 30,
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboard,
-        decoration: InputDecoration(
-          hintText: hint,
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 8,
-          ),
-          border: const OutlineInputBorder(),
-        ),
+    return TextField(
+      controller: controller,
+      keyboardType: keyboard,
+      decoration: InputDecoration(
+        hintText: trError(hint),
+        filled: true,
+        fillColor: AppColors.field(context),
+        contentPadding: prototypeFieldPadding,
+        border: prototypeFieldBorder,
       ),
     );
   }
 
   Widget passwordField() {
-    return SizedBox(
-      height: 30,
-      child: TextField(
-        controller: passwordController,
-        obscureText: hidePassword,
-        decoration: InputDecoration(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 8,
+    return TextField(
+      controller: passwordController,
+      obscureText: hidePassword,
+      decoration: InputDecoration(
+        filled: true,
+        fillColor: AppColors.field(context),
+        contentPadding: prototypeFieldPadding,
+        border: prototypeFieldBorder,
+        suffixIcon: IconButton(
+          padding: EdgeInsets.zero,
+          icon: Icon(
+            hidePassword ? Icons.visibility_off : Icons.visibility,
+            size: 18,
           ),
-          border: const OutlineInputBorder(),
-          suffixIcon: IconButton(
-            padding: EdgeInsets.zero,
-            icon: Icon(
-              hidePassword ? Icons.visibility_off : Icons.visibility,
-              size: 18,
-            ),
-            onPressed: () {
-              setState(() {
-                hidePassword = !hidePassword;
-              });
-            },
-          ),
+          onPressed: () {
+            setState(() {
+              hidePassword = !hidePassword;
+            });
+          },
         ),
       ),
     );

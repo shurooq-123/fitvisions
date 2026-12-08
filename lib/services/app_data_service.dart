@@ -1,3 +1,7 @@
+import 'event_notification_service.dart';
+import 'dart:async';
+import 'package:path_provider/path_provider.dart';
+import 'subscription_access.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -25,10 +29,13 @@ class AppDataService {
 
   static Map<String, dynamic> _identity(User user) =>
       {'uid': user.uid, 'email': user.email};
-  static void _history(WriteBatch batch, User user, String title) {
+  static void _history(WriteBatch batch, User user, String title,
+      {Map<String, dynamic>? measurements}) {
     batch.set(firestore.collection('history').doc(), {
       ..._identity(user),
       'title': title,
+      if (measurements != null)
+        'editData': {'measurements': Map<String, dynamic>.from(measurements)},
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
@@ -40,8 +47,8 @@ class AppDataService {
     await batch.commit();
   }
 
-  static Future<void> saveGeneration(
-      String title, Uint8List bytes, String kind) async {
+  static Future<void> saveGeneration(String title, Uint8List bytes, String kind,
+      {String? recordId, Map<String, dynamic>? editData}) async {
     final user = requireUser();
     final codec = await ui.instantiateImageCodec(bytes, targetWidth: 320);
     final frame = await codec.getNextFrame();
@@ -51,26 +58,41 @@ class AppDataService {
     if (png == null) throw StateError('Preview unavailable');
     final preview = base64Encode(png.buffer.asUint8List());
     if (preview.length > 700000) throw StateError('Preview too large');
-    await firestore.collection('history').add({
+    final record = firestore.collection('history').doc(recordId);
+    if (recordId != null &&
+        (await record.get(const GetOptions(source: Source.server))).exists) {
+      await EventNotificationService.enqueue(
+          'generation', record.id, 'تم حفظ التصميم | Design saved');
+      return;
+    }
+    await record.set({
       ..._identity(user),
       'title': title.length > 500 ? title.substring(0, 500) : title,
       'kind': kind,
       'previewBase64': preview,
+      if (editData != null) 'editData': editData,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    await EventNotificationService.enqueue('generation', record.id,
+        'تم إنشاء التصميم بنجاح | Your design has been created.');
   }
 
   static Future<void> saveOrUpdateMeasurements(
       {required Map<String, dynamic> measurements}) async {
     final user = requireUser();
     final batch = firestore.batch();
-    batch.set(firestore.collection('measurements').doc(user.uid), {
-      ...measurements,
-      ..._identity(user),
-      'imageStorage': cloudImagesEnabled ? 'firebase_storage' : 'local_only',
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-    _history(batch, user, 'Measurements saved / updated');
+    batch.set(
+        firestore.collection('measurements').doc(user.uid),
+        {
+          ...measurements,
+          ..._identity(user),
+          'imageStorage':
+              cloudImagesEnabled ? 'firebase_storage' : 'local_only',
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true));
+    _history(batch, user, 'Measurements saved / updated',
+        measurements: measurements);
     await batch.commit();
   }
 
@@ -83,6 +105,15 @@ class AppDataService {
       throw ArgumentError('Unknown image type');
     }
     var savedPath = imagePath;
+    if (!cloudImagesEnabled) {
+      final directory = await getApplicationDocumentsDirectory();
+      final target = Directory('${directory.path}/uploads/${user.uid}');
+      await target.create(recursive: true);
+      final suffix = imagePath.split('.').last.toLowerCase();
+      savedPath = (await File(imagePath).copy(
+              '${target.path}/${kind}_${DateTime.now().microsecondsSinceEpoch}.$suffix'))
+          .path;
+    }
     if (cloudImagesEnabled) {
       final file = File(imagePath);
       if (await file.length() >= 5 * 1024 * 1024) {
@@ -123,6 +154,37 @@ class AppDataService {
     return savedPath;
   }
 
+  static Stream<Map<String, dynamic>?> subscriptionStream() {
+    late StreamController<Map<String, dynamic>?> controller;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? listener;
+    Timer? timer;
+    List<Map<String, dynamic>> records = [];
+    void emit() => controller.add(SubscriptionAccess.active(records));
+    controller = StreamController(onListen: () {
+      listener = firestore
+          .collection('payments')
+          .where('uid', isEqualTo: requireUser().uid)
+          .snapshots()
+          .listen((snapshot) {
+        records = snapshot.docs.map((d) => d.data()).toList();
+        emit();
+      }, onError: controller.addError);
+      timer = Timer.periodic(const Duration(seconds: 1), (_) => emit());
+    }, onCancel: () async {
+      timer?.cancel();
+      await listener?.cancel();
+    });
+    return controller.stream;
+  }
+
+  static Future<bool> hasActiveSubscription() async {
+    final records = await firestore
+        .collection('payments')
+        .where('uid', isEqualTo: requireUser().uid)
+        .get(const GetOptions(source: Source.server));
+    return SubscriptionAccess.active(records.docs.map((d) => d.data())) != null;
+  }
+
   static Future<String> saveSubscription({required String planId}) async {
     final user = requireUser();
     final plan = (await firestore
@@ -130,7 +192,9 @@ class AppDataService {
             .doc(planId)
             .get(const GetOptions(source: Source.server)))
         .data();
-    if (plan == null) throw Exception('This plan is no longer available.');
+    if (plan == null || SubscriptionAccess.planMonths(plan) == 0) {
+      throw Exception('This plan is no longer available.');
+    }
     final ref = firestore.collection('subscriptions').doc();
     final batch = firestore.batch();
     batch.set(ref, {
@@ -138,6 +202,8 @@ class AppDataService {
       'planId': planId,
       'plan': plan['name'],
       'price': plan['price'],
+      'durationMonths': SubscriptionAccess.planMonths(plan),
+      'features': plan['features'] ?? '',
       'status': 'selected',
       'createdAt': FieldValue.serverTimestamp()
     });
@@ -156,15 +222,11 @@ class AppDataService {
     if (sub == null || sub['uid'] != user.uid) {
       throw Exception('Choose a subscription first.');
     }
-    final plan = (await firestore
-            .collection('plans')
-            .doc(sub['planId'] as String)
-            .get(const GetOptions(source: Source.server)))
-        .data();
-    if (plan == null) throw Exception('This plan is no longer available.');
     final payment = firestore.collection('payments').doc(subscriptionId);
     // One request per subscription; an interrupted retry does not duplicate it.
     if ((await payment.get(const GetOptions(source: Source.server))).exists) {
+      await EventNotificationService.enqueue(
+          'payment', payment.id, 'تم حفظ الدفع | Payment saved');
       return;
     }
     final batch = firestore.batch();
@@ -172,13 +234,17 @@ class AppDataService {
       ..._identity(user),
       'subscriptionId': subscriptionId,
       'planId': sub['planId'],
-      'plan': plan['name'],
-      'amount': plan['price'],
+      'plan': sub['plan'],
+      'amount': sub['price'],
+      'durationMonths': SubscriptionAccess.planMonths(sub),
+      'features': sub['features'] ?? '',
       'status': 'pending',
       'createdAt': FieldValue.serverTimestamp()
     });
     _history(batch, user, 'Payment request submitted (not charged)');
     await batch.commit();
+    await EventNotificationService.enqueue('payment', payment.id,
+        'تم تسجيل الدفع التجريبي: ${sub['price']} OMR، ${SubscriptionAccess.planMonths(sub)} شهر | Demo payment recorded: ${sub['price']} OMR, ${SubscriptionAccess.planMonths(sub)} months.');
   }
 
   static Future<void> sendFeedback(String message,

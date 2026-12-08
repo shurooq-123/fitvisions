@@ -1,7 +1,11 @@
+import '../services/app_language.dart';
+import '../constants/app_colors.dart';
+import '../widgets/subscription_summary.dart';
 import '../widgets/prototype_ui.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../services/app_data_service.dart';
+import '../services/subscription_access.dart';
 
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key, this.firestore, this.savePlan});
@@ -17,37 +21,60 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   double selectedPrice = 0;
   String selectedPlanId = '';
   bool saving = false;
+  bool activated = false;
+  bool renewalRequested = false;
+  late final plansStream = (widget.firestore ?? FirebaseFirestore.instance)
+      .collection('plans')
+      .orderBy('price', descending: true)
+      .snapshots();
+
+  Map<String, dynamic>? get checkoutArguments =>
+      ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
 
   Future<void> continueWithPlan() async {
     if (saving) return;
     if (selectedPlanId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please choose a subscription plan')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: AppText('Please choose a subscription plan')));
       return;
     }
     setState(() => saving = true);
     try {
+      if (!renewalRequested &&
+          widget.savePlan == null &&
+          await AppDataService.hasActiveSubscription()) {
+        if (!mounted) return;
+        final returnToDesign = checkoutArguments?['returnToDesign'] == true;
+        if (returnToDesign) {
+          Navigator.pop(context, true);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: AppText('You already have an active subscription.')));
+        }
+        return;
+      }
       final subscriptionId = widget.savePlan == null
           ? await AppDataService.saveSubscription(planId: selectedPlanId)
           : await widget.savePlan!(selectedPlanId);
       if (!mounted) return;
-      final returnToDesign = (ModalRoute.of(context)?.settings.arguments
-              as Map<String, dynamic>?)?['returnToDesign'] ==
-          true;
-      final paid =
-          await Navigator.pushNamed(context, '/payment', arguments: {
+      final returnToDesign = checkoutArguments?['returnToDesign'] == true;
+      final avatarAction = checkoutArguments?['avatarAction'];
+      final paid = await Navigator.pushNamed(context, '/payment', arguments: {
         'subscriptionId': subscriptionId,
         'plan': selectedPlan,
         'price': selectedPrice,
-        'returnToDesign': returnToDesign,
+        'returnToSubscription': true,
       });
-      if (mounted && returnToDesign && paid == true) {
+      if (!mounted || paid != true) return;
+      if (returnToDesign && avatarAction == null) {
         Navigator.pop(context, true);
+      } else {
+        setState(() => activated = true);
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
+            content: AppText(
                 'Could not save the subscription. Check your connection and try again.')));
       }
     } finally {
@@ -56,44 +83,68 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => PrototypePage(
-      title: 'Subscription',
-      child: Column(children: [
-        StreamBuilder<QuerySnapshot>(
-            stream: (widget.firestore ?? FirebaseFirestore.instance)
-                .collection('plans')
-                .orderBy('price', descending: true)
-                .snapshots(),
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return const Text('Could not load plans. Please try again.');
-              }
-              if (!snapshot.hasData) return const CircularProgressIndicator();
-              if (snapshot.data!.docs.isEmpty) {
-                return const Text('No subscription plans available');
-              }
-              return Column(
-                  children: snapshot.data!.docs.map((doc) {
-                final data = doc.data() as Map<String, dynamic>;
-                return Padding(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    child: SubscriptionPlanCard(
-                        data: data,
-                        selected: selectedPlanId == doc.id,
-                        onTap: () => setState(() {
-                              selectedPlanId = doc.id;
-                              selectedPlan = data['name'] ?? '';
-                              selectedPrice =
-                                  (data['price'] as num?)?.toDouble() ?? 0;
-                            })));
-              }).toList());
-            }),
-        PrototypeButton(saving ? 'Saving...' : 'Subscribe',
-            onPressed: saving ? null : continueWithPlan),
-        const SizedBox(height: 8),
-        const Text('Demo subscription • No real charge',
-            style: TextStyle(fontSize: 11)),
-      ]));
+  Widget build(BuildContext context) => AppLanguage.observe(
+      context,
+      () => PrototypePage(
+          title: 'Subscription',
+          child: Column(children: [
+            if (widget.firestore == null) const SubscriptionSummary(),
+            TextButton(
+                onPressed: () => setState(() => renewalRequested = true),
+                child: AppText(renewalRequested
+                    ? 'Choose a plan to renew'
+                    : 'Renew subscription')),
+            const SizedBox(height: 18),
+            if (activated && checkoutArguments?['returnToDesign'] == true)
+              PrototypeButton('Continue',
+                  onPressed: () => Navigator.pop(context, true)),
+            if (!activated)
+              StreamBuilder<QuerySnapshot>(
+                  stream: plansStream,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return const AppText(
+                          'Could not load plans. Please try again.');
+                    }
+                    if (!snapshot.hasData)
+                      return const CircularProgressIndicator();
+                    final plans = <QueryDocumentSnapshot>[];
+                    for (final doc in snapshot.data!.docs) {
+                      final data = doc.data() as Map<String, dynamic>;
+                      final price = data['price'];
+                      if (price is num &&
+                          SubscriptionAccess.planMonths(data) > 0) {
+                        plans.add(doc);
+                      }
+                    }
+                    if (plans.isEmpty) {
+                      return const AppText('No subscription plans available');
+                    }
+                    return Column(
+                        children: plans.map((doc) {
+                      final data = doc.data() as Map<String, dynamic>;
+                      return Padding(
+                          padding: const EdgeInsets.only(bottom: 24),
+                          child: SubscriptionPlanCard(
+                              data: data,
+                              selected: selectedPlanId == doc.id,
+                              onTap: () {
+                                if (saving) return;
+                                setState(() {
+                                  selectedPlanId = doc.id;
+                                  selectedPlan = data['name'] ?? '';
+                                  selectedPrice =
+                                      (data['price'] as num?)?.toDouble() ?? 0;
+                                });
+                                continueWithPlan();
+                              }));
+                    }).toList());
+                  }),
+            if (saving) const CircularProgressIndicator(),
+            const SizedBox(height: 8),
+            const AppText('Demo subscription • No real charge',
+                style: TextStyle(fontSize: 11)),
+          ])));
 }
 
 class SubscriptionPlanCard extends StatelessWidget {
@@ -107,6 +158,7 @@ class SubscriptionPlanCard extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
+    AppLanguage.watch(context);
     final price = (data['price'] as num?)?.toDouble() ?? 0;
     final amount = price == price.roundToDouble()
         ? price.toInt().toString()
@@ -114,44 +166,46 @@ class SubscriptionPlanCard extends StatelessWidget {
     final raw = data['features'];
     final features = raw is List
         ? raw.map((v) => v.toString()).toList()
-        : '$raw'.split('\n');
+        : '${raw ?? ''}'.split('\n');
+    final count = SubscriptionAccess.planMonths(data);
+    final duration = '$count ${count == 1 ? 'Month' : 'Months'}';
     return Semantics(
         selected: selected,
         button: true,
         child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(52),
+            borderRadius: BorderRadius.circular(24),
             child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
                 decoration: BoxDecoration(
-                    color: prototypeCard,
-                    borderRadius: BorderRadius.circular(52),
+                    color: AppColors.panel(context),
+                    borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                         color: selected ? prototypeBrown : Colors.transparent,
                         width: 2)),
                 child: Column(children: [
-                  Text(data['name'] ?? '',
+                  AppText(data['name'] ?? '',
                       style: const TextStyle(
                           fontSize: 21, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 10),
-                  Text('$amount OMR / ${data['duration'] ?? ''}',
+                  AppText('$amount OMR / $duration',
                       style: const TextStyle(
                           fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 10),
                   ...features.where((v) => v.trim().isNotEmpty).map((v) => Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(Icons.check,
-                                size: 18, color: Colors.black54),
+                            Icon(Icons.check,
+                                size: 18, color: AppColors.muted(context)),
                             const SizedBox(width: 3),
                             Expanded(
-                                child: Text(
+                                child: AppText(
                                     v.replaceFirst(RegExp(r'^\s*[✓✔]\s*'), ''),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 15,
                                         fontWeight: FontWeight.w600,
-                                        color: Colors.black54))),
+                                        color: AppColors.muted(context)))),
                           ])),
                 ]))));
   }
