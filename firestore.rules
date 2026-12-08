@@ -146,7 +146,8 @@ service cloud.firestore {
     match /users/{uid}/devices/{token} {
       allow read, delete: if owner(uid) && member();
       allow create, update: if owner(uid) && member()
-        && request.resource.data.keys().hasOnly(['token','updatedAt'])
+        && request.resource.data.keys().hasOnly(['token','language','updatedAt'])
+        && request.resource.data.get('language', 'en') in ['ar', 'en']
         && request.resource.data.token == token && token.size() <= 4096
         && request.resource.data.updatedAt == request.time;
     }

@@ -13,7 +13,7 @@ binding = "AI"
 [[d1_databases]]
 binding = "DB"
 database_name = "fitvisions-events"
-database_id = "REPLACE_AFTER_CREATE"
+database_id = "ff949eb6-0c13-4590-81e7-20ba946a7b7e"
 
 [triggers]
 crons = ["*/10 * * * *"]

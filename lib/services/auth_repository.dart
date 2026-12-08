@@ -23,6 +23,48 @@ class AuthRepository {
   final FirebaseAuth auth;
   final FirebaseFirestore firestore;
 
+  Future<void> beginVerifiedRegistration(String email, String password) async {
+    if (!PasswordPolicy.isValid(password)) {
+      throw const AccountSetupException(PasswordPolicy.description);
+    }
+    try {
+      await auth.createUserWithEmailAndPassword(
+          email: email.trim(), password: password);
+    } on FirebaseAuthException catch (error) {
+      if (error.code != 'email-already-in-use') rethrow;
+      // Resume only with the account's password and only before profile setup.
+      await auth.signInWithEmailAndPassword(
+          email: email.trim(), password: password);
+    }
+    final user = auth.currentUser;
+    if (user == null)
+      throw const AccountSetupException('Please sign in again.');
+    try {
+      await _ensureNewProfile(user.uid);
+      if (!user.emailVerified) await user.sendEmailVerification();
+    } catch (_) {
+      await _signOutQuietly();
+      rethrow;
+    }
+  }
+
+  Future<bool> registrationVerified() async {
+    if (auth.currentUser == null) return false;
+    await auth.currentUser!.reload();
+    final user = auth.currentUser;
+    if (user == null || !user.emailVerified) return false;
+    await user.getIdToken(true);
+    return true;
+  }
+
+  Future<void> confirmVerifiedRegistration(String email) async {
+    if (auth.currentUser?.email?.toLowerCase() != email.trim().toLowerCase() ||
+        !await registrationVerified()) {
+      throw const AccountSetupException('Your email could not be verified.');
+    }
+    await _ensureNewProfile(auth.currentUser!.uid);
+  }
+
   Future<void> confirmRegistrationEmail(String email, String link) async {
     if (!auth.isSignInWithEmailLink(link)) {
       throw const AccountSetupException(

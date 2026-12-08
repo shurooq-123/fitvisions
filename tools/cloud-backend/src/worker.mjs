@@ -1,4 +1,5 @@
 import {createRemoteJWKSet, jwtVerify} from 'jose';
+import {assistantMessages} from '../../assistant-prompts.mjs';
 
 const keys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 const now = () => Math.floor(Date.now()/1000);
@@ -51,7 +52,7 @@ async function authenticate(request, env) {
   });
   if (!profile.ok) throw new Failure(403, 'Account profile is unavailable.');
   const fields = (await profile.json()).fields;
-  if (!['user','admin'].includes(fields?.role?.stringValue) || fields?.disabled?.booleanValue === true || fields?.deleted?.booleanValue === true) throw new Failure(403, 'Account is not active.');
+  if (!['user','admin'].includes(fields?.role?.stringValue) || fields?.archived?.booleanValue === true || fields?.disabled?.booleanValue === true || fields?.deleted?.booleanValue === true) throw new Failure(403, 'Account is not active.');
   return {claims, account};
 }
 // Atomic SQLite updates prevent concurrent requests from bypassing quotas.
@@ -154,9 +155,24 @@ export default {
     try {
       const path = new URL(request.url).pathname;
       if (request.method === 'GET' && path === '/health') return reply(200,{service:'FitVisions',ai:!!env.AI,mail:!!(env.BREVO_API_KEY && env.MAIL_SENDER),version:1});
-      if (request.method !== 'POST' || !['/generate','/skin-tone','/face-check','/login','/registration','/password-changed'].includes(path)) return reply(404,{error:'Not found'});
+      if (request.method !== 'POST' || !['/chat','/recommendations','/generate','/skin-tone','/face-check','/login','/registration','/password-changed'].includes(path)) return reply(404,{error:'Not found'});
       if (!env.FIREBASE_API_KEY || !env.DB) throw new Failure(503, 'Service is not configured yet.');
       const auth = await authenticate(request, env);
+      if (path === '/chat' || path === '/recommendations') {
+        const data = await readBody(request);
+        let messages;
+        try { messages = assistantMessages(path, data); }
+        catch { throw new Failure(400, 'Invalid assistance request.'); }
+        await consume(env, `assistant:${auth.claims.sub}`, 30);
+        await consume(env, 'assistant-budget', 100);
+        const result = await env.AI.run('@cf/google/gemma-4-26b-a4b-it', {
+          messages, max_completion_tokens:800, temperature:0.3,
+          chat_template_kwargs:{enable_thinking:false},
+        });
+        const answer = result.choices?.[0]?.message?.content ?? result.response;
+        if (typeof answer !== 'string' || !answer.trim()) throw new Failure(503, 'AI returned no answer. Please retry.');
+        return reply(200, {answer:answer.trim().slice(0,6000)});
+      }
       if (path === '/face-check') return await checkFace(request, env, auth);
       return path === '/generate' || path === '/skin-tone'
         ? await generate(request, env, auth, path === '/skin-tone')

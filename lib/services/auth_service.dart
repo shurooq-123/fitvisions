@@ -90,12 +90,25 @@ class AuthService {
     return RegExp(r'^[0-9]{8}$').hasMatch(phone.trim());
   }
 
-  static Future<void> requestRegistrationLink(String email, String requestId) =>
-      _requestMailLink('/register-confirmation',
-          {'email': email.trim(), 'requestId': requestId});
+  static Future<void> requestRegistrationLink(String email, String requestId,
+      {String? password}) async {
+    if (LoginNotificationService.cloudEnabled) {
+      await _repository.beginVerifiedRegistration(email, password ?? '');
+      return;
+    }
+    await _requestMailLink('/register-confirmation',
+        {'email': email.trim(), 'requestId': requestId});
+  }
 
   static Future<({String status, String? link})> registrationStatus(
       String requestId) async {
+    if (LoginNotificationService.cloudEnabled) {
+      final verified = await _repository.registrationVerified();
+      return (
+        status: verified ? 'approved' : 'pending',
+        link: verified ? 'firebase-email-verification' : null
+      );
+    }
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
     try {
       final request = await client
@@ -120,7 +133,9 @@ class AuthService {
   }
 
   static Future<void> confirmRegistrationEmail(String email, String link) =>
-      _repository.confirmRegistrationEmail(email, link);
+      LoginNotificationService.cloudEnabled
+          ? _repository.confirmVerifiedRegistration(email)
+          : _repository.confirmRegistrationEmail(email, link);
 
   static Future<void> registerUser({
     required String firstName,
@@ -143,7 +158,9 @@ class AuthService {
   }
 
   static Future<void> sendResetLink(String email) =>
-      _requestMailLink('/forgot-password', {'email': email.trim()});
+      LoginNotificationService.cloudEnabled
+          ? _auth.sendPasswordResetEmail(email: email.trim())
+          : _requestMailLink('/forgot-password', {'email': email.trim()});
 
   static Future<void> _requestMailLink(
       String path, Map<String, String> payload) async {

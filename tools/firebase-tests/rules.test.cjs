@@ -7,6 +7,16 @@ const {ref, uploadBytes, getBytes} = require('firebase/storage');
 let env, alice, bob, admin, guest;
 const profile = (uid, role='user') => ({uid, email:`${uid}@example.com`, firstName:'Test', lastName:'User', phone:'91234567', role, createdAt:serverTimestamp()});
 const identity = uid => ({uid, email:`${uid}@example.com`});
+test('device registration accepts supported languages and remains owner-only', async () => {
+ const record={token:'device-test',language:'ar',updatedAt:serverTimestamp()};
+ const target=ctx=>doc(ctx.firestore(),'users/alice/devices/device-test');
+ await assertSucceeds(setDoc(target(alice),record));
+ await assertSucceeds(setDoc(target(alice),{...record,language:'en'}));
+ await assertFails(setDoc(target(alice),{...record,language:'invalid'}));
+ await assertFails(setDoc(target(bob),record));
+ await assertFails(setDoc(target(guest),record));
+ await assertFails(setDoc(target(alice),{...record,role:'admin'}));
+});
 before(async () => {
   env = await initializeTestEnvironment({projectId:'demo-fitvisions',
     firestore:{host:'127.0.0.1',port:8085,rules:fs.readFileSync(path.join(__dirname,'../../firestore.rules'),'utf8')},

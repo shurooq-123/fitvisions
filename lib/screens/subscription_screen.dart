@@ -98,48 +98,51 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
             if (activated && checkoutArguments?['returnToDesign'] == true)
               PrototypeButton('Continue',
                   onPressed: () => Navigator.pop(context, true)),
-            if (!activated)
-              StreamBuilder<QuerySnapshot>(
-                  stream: plansStream,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) {
-                      return const AppText(
-                          'Could not load plans. Please try again.');
+            const AppText('Available subscription plans',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 12),
+            StreamBuilder<QuerySnapshot>(
+                key: const ValueKey('available-subscription-plans'),
+                stream: plansStream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const AppText(
+                        'Could not load plans. Please try again.');
+                  }
+                  if (!snapshot.hasData)
+                    return const CircularProgressIndicator();
+                  final plans = <QueryDocumentSnapshot>[];
+                  for (final doc in snapshot.data!.docs) {
+                    final data = doc.data() as Map<String, dynamic>;
+                    final price = data['price'];
+                    if (price is num &&
+                        SubscriptionAccess.planMonths(data) > 0) {
+                      plans.add(doc);
                     }
-                    if (!snapshot.hasData)
-                      return const CircularProgressIndicator();
-                    final plans = <QueryDocumentSnapshot>[];
-                    for (final doc in snapshot.data!.docs) {
-                      final data = doc.data() as Map<String, dynamic>;
-                      final price = data['price'];
-                      if (price is num &&
-                          SubscriptionAccess.planMonths(data) > 0) {
-                        plans.add(doc);
-                      }
-                    }
-                    if (plans.isEmpty) {
-                      return const AppText('No subscription plans available');
-                    }
-                    return Column(
-                        children: plans.map((doc) {
-                      final data = doc.data() as Map<String, dynamic>;
-                      return Padding(
-                          padding: const EdgeInsets.only(bottom: 24),
-                          child: SubscriptionPlanCard(
-                              data: data,
-                              selected: selectedPlanId == doc.id,
-                              onTap: () {
-                                if (saving) return;
-                                setState(() {
-                                  selectedPlanId = doc.id;
-                                  selectedPlan = data['name'] ?? '';
-                                  selectedPrice =
-                                      (data['price'] as num?)?.toDouble() ?? 0;
-                                });
-                                continueWithPlan();
-                              }));
-                    }).toList());
-                  }),
+                  }
+                  if (plans.isEmpty) {
+                    return const AppText('No subscription plans available');
+                  }
+                  return Column(
+                      children: plans.map((doc) {
+                    final data = doc.data() as Map<String, dynamic>;
+                    return Padding(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        child: SubscriptionPlanCard(
+                            data: data,
+                            selected: selectedPlanId == doc.id,
+                            onTap: () {
+                              if (saving) return;
+                              setState(() {
+                                selectedPlanId = doc.id;
+                                selectedPlan = data['name'] ?? '';
+                                selectedPrice =
+                                    (data['price'] as num?)?.toDouble() ?? 0;
+                              });
+                              continueWithPlan();
+                            }));
+                  }).toList());
+                }),
             if (saving) const CircularProgressIndicator(),
             const SizedBox(height: 8),
             const AppText('Demo subscription • No real charge',

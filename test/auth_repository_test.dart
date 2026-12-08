@@ -74,6 +74,44 @@ void main() {
       phone: '91234567',
       password: 'Aa@12345');
 
+  test(
+      'independent registration sends Firebase verification before profile creation',
+      () async {
+    when(() => auth.currentUser).thenReturn(user);
+    when(() => snapshot.exists).thenReturn(false);
+    when(() => auth.createUserWithEmailAndPassword(
+        email: any(named: 'email'),
+        password: any(named: 'password'))).thenAnswer((_) async => credential);
+    await repository.beginVerifiedRegistration('test@example.com', 'Aa@12345');
+    verify(() => user.sendEmailVerification()).called(1);
+    verifyNever(() => document.set(any()));
+  });
+  test('independent registration cannot overwrite an existing profile',
+      () async {
+    when(() => auth.currentUser).thenReturn(user);
+    when(() => auth.createUserWithEmailAndPassword(
+            email: any(named: 'email'), password: any(named: 'password')))
+        .thenThrow(FirebaseAuthException(code: 'email-already-in-use'));
+    await expectLater(
+        repository.beginVerifiedRegistration('test@example.com', 'Aa@12345'),
+        throwsA(isA<AccountSetupException>()));
+    verify(() => auth.signOut()).called(1);
+    verifyNever(() => user.sendEmailVerification());
+  });
+  test('verification refreshes identity token and rejects another email',
+      () async {
+    when(() => auth.currentUser).thenReturn(user);
+    when(() => user.reload()).thenAnswer((_) async {});
+    expect(await repository.registrationVerified(), isFalse);
+    when(() => user.emailVerified).thenReturn(true);
+    when(() => user.getIdToken(true)).thenAnswer((_) async => 'test-token');
+    expect(await repository.registrationVerified(), isTrue);
+    verify(() => user.getIdToken(true)).called(1);
+    await expectLater(
+        repository.confirmVerifiedRegistration('other@example.com'),
+        throwsA(isA<AccountSetupException>()));
+  });
+
   test('private profile is read only after authentication and by UID',
       () async {
     final signedIn = Completer<UserCredential>();
@@ -139,7 +177,8 @@ void main() {
     when(() => snapshot.exists).thenReturn(false);
     when(() => user.updatePassword(any())).thenAnswer((_) async {});
     await register();
-    final data = verify(() => document.set(captureAny())).captured.single as Map;
+    final data =
+        verify(() => document.set(captureAny())).captured.single as Map;
     expect(data['role'], 'user');
     expect(data['uid'], 'test-uid');
     expect(data['email'], 'test@example.com');
@@ -148,12 +187,13 @@ void main() {
     verify(() => auth.signOut()).called(1);
   });
 
-  test('email-link registration cannot overwrite an existing profile', () async {
+  test('email-link registration cannot overwrite an existing profile',
+      () async {
     const link = 'https://example.com/link';
     when(() => auth.isSignInWithEmailLink(link)).thenReturn(true);
     when(() => auth.signInWithEmailLink(
-        email: 'test@example.com', emailLink: link))
-        .thenAnswer((_) async => credential);
+        email: 'test@example.com',
+        emailLink: link)).thenAnswer((_) async => credential);
     when(() => user.emailVerified).thenReturn(true);
     await expectLater(
         repository.confirmRegistrationEmail('test@example.com', link),
@@ -229,30 +269,49 @@ void main() {
         throwsA(isA<FirebaseAuthException>()));
     verifyNever(() => user.updatePassword(any()));
   });
-  test('password email runs after update and mail failure still signs out', () async {
+  test('password email runs after update and mail failure still signs out',
+      () async {
     var updated = false;
     var notified = false;
     when(() => auth.currentUser).thenReturn(user);
-    when(() => user.reauthenticateWithCredential(any())).thenAnswer((_) async => credential);
-    when(() => user.updatePassword(any())).thenAnswer((_) async { updated = true; });
-    final subject = AuthRepository(auth: auth, firestore: firestore,
+    when(() => user.reauthenticateWithCredential(any()))
+        .thenAnswer((_) async => credential);
+    when(() => user.updatePassword(any())).thenAnswer((_) async {
+      updated = true;
+    });
+    final subject = AuthRepository(
+        auth: auth,
+        firestore: firestore,
         notifyPasswordChanged: () async {
           expect(updated, isTrue);
           notified = true;
           throw Exception('SMTP offline');
         });
-    expect(await subject.changePassword(currentPassword:'Old@12345',newPassword:'New@12345'), isFalse);
+    expect(
+        await subject.changePassword(
+            currentPassword: 'Old@12345', newPassword: 'New@12345'),
+        isFalse);
     expect(notified, isTrue);
     verify(() => auth.signOut()).called(1);
   });
   test('failed password update never sends a success notification', () async {
     var notified = false;
     when(() => auth.currentUser).thenReturn(user);
-    when(() => user.reauthenticateWithCredential(any())).thenAnswer((_) async => credential);
-    when(() => user.updatePassword(any())).thenThrow(FirebaseAuthException(code:'network-request-failed'));
-    final subject = AuthRepository(auth:auth,firestore:firestore,
-        notifyPasswordChanged:() async { notified=true; return true; });
-    await expectLater(subject.changePassword(currentPassword:'Old@12345',newPassword:'New@12345'),throwsA(isA<FirebaseAuthException>()));
-    expect(notified,isFalse);
+    when(() => user.reauthenticateWithCredential(any()))
+        .thenAnswer((_) async => credential);
+    when(() => user.updatePassword(any()))
+        .thenThrow(FirebaseAuthException(code: 'network-request-failed'));
+    final subject = AuthRepository(
+        auth: auth,
+        firestore: firestore,
+        notifyPasswordChanged: () async {
+          notified = true;
+          return true;
+        });
+    await expectLater(
+        subject.changePassword(
+            currentPassword: 'Old@12345', newPassword: 'New@12345'),
+        throwsA(isA<FirebaseAuthException>()));
+    expect(notified, isFalse);
   });
 }

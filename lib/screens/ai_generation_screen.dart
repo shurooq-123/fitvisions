@@ -992,6 +992,9 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
                                     MaterialPageRoute(
                                         builder: (_) => AiAssistanceScreen(
                                               recommendations: true,
+                                              designRecommendations:
+                                                  widget.compactDesignResult ||
+                                                      !widget.avatar,
                                               initialGender:
                                                   widget.avatarGender,
                                               referenceImage: output,

@@ -84,9 +84,7 @@ class ProfileScreen extends StatelessWidget {
                               menu(context, Icons.history, 'My History',
                                   '/history'),
                               menu(context, Icons.workspace_premium,
-                                  'Subscription', '/subscription',
-                                  onTap: () =>
-                                      showSubscriptionDetails(context)),
+                                  'Subscription', '/subscription'),
                               menu(
                                   context, Icons.payment, 'Payment', '/payment',
                                   onTap: () => showSubscriptionDetails(context,

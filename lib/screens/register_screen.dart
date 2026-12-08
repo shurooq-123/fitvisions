@@ -193,7 +193,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'))
           .join();
       final email = emailController.text.trim();
-      await AuthService.requestRegistrationLink(email, id);
+      await AuthService.requestRegistrationLink(email, id, password: password);
       await preferences.setString(pendingEmailKey, email);
       await preferences.setString(pendingRequestKey, id);
       pendingForm = (

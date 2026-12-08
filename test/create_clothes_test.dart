@@ -9,7 +9,7 @@ void main() {
       'Gender / clothing style': 'Female',
       'Age group': 'Adult (18–29)',
       'Occasion': 'Graduation',
-      'Outfit type': 'Graduation dress',
+      'Outfit type': 'Graduation gown',
     }.entries) {
       final field = find.byKey(ValueKey(entry.key));
       await tester.ensureVisible(field);
@@ -40,7 +40,7 @@ void main() {
       await tester.ensureVisible(button);
       await tester.tap(button);
       await tester.pumpAndSettle();
-      expect(find.text('Graduation dress'), findsOneWidget);
+      expect(find.text('Graduation gown'), findsOneWidget);
     }
   });
 }

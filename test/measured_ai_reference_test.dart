@@ -94,7 +94,8 @@ void main() {
     });
     await tester.pump();
     expect(generatorCalls, 2);
-    expect(referenceCounts, [2, 2]);
+    // Dressing retains the measured body, outfit, and original portrait.
+    expect(referenceCounts, [2, 3]);
     expect(sentPrompts.first, contains('Reference image 0 is the face only'));
     expect(sentPrompts.first,
         contains('Reference image 1 is the measured body-shape guide'));
