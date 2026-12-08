@@ -60,14 +60,21 @@ async function authenticate(request, env) {
   return {claims, account};
 }
 // Atomic SQLite updates prevent concurrent requests from bypassing quotas.
+export function quotaWindow(timestamp, seconds = 86400) {
+  // Monday 1970-01-05 00:00 Asia/Muscat = Sunday 20:00 UTC.
+  const anchor = seconds === 604800 ? 331200 : 0;
+  const bucket = Math.floor((timestamp-anchor)/seconds);
+  return {bucket, expires:anchor+(bucket+2)*seconds};
+}
 async function consume(env, key, limit, amount = 1, seconds = 86400) {
-  const bucket = Math.floor(now()/seconds);
+  const {bucket, expires} = quotaWindow(now(), seconds);
   const result = await env.DB.prepare('INSERT INTO counters(key,count,expires) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET count=count+excluded.count WHERE count+excluded.count<=? RETURNING count')
-    .bind(`${key}:${bucket}`, amount, (bucket+2)*seconds, limit).first();
+    .bind(`${key}:${bucket}`, amount, expires, limit).first();
   if (!result) throw new Failure(429, quotaMessage(key, limit, seconds));
 }
 export function quotaMessage(key, limit, seconds) {
   if (seconds === 60) return 'Too many requests this minute. Please wait up to 60 seconds and retry. | طلبات كثيرة خلال الدقيقة؛ انتظري حتى 60 ثانية ثم أعيدي المحاولة.';
+  if (seconds === 604800) return `Image generation weekly limit (${limit}) reached. Resets Monday at 00:00 Oman time. | تم بلوغ حد التوليد الأسبوعي (${limit} طلبًا)؛ يتجدد يوم الاثنين الساعة 12 منتصف الليل بتوقيت عُمان.`;
   const kind = key.startsWith('image-user:') ? `Image generation daily limit (${limit}) reached` : key.startsWith('check-user:') ? `Photo checks daily limit (${limit}) reached; these do not count as image generations` : 'Application daily safety budget reached (not a Cloudflare balance report)';
   return `${kind}. Resets at 04:00 Oman time (00:00 UTC). | تم بلوغ حد التطبيق اليومي؛ يتجدد الساعة 4 صباحًا بتوقيت عُمان.`;
 }
@@ -75,7 +82,8 @@ export async function consumeAiQuota(env, uid, kind, model = 'flux-2-klein-4b') 
   const check = kind === 'check';
   // Separate counters: old mixed ai-user buckets cannot block new generations.
   await consume(env, `${check ? 'check' : 'image'}-minute:${uid}`, check ? 12 : 6, 1, 60);
-  await consume(env, `${check ? 'check' : 'image'}-user:${uid}`, check ? 100 : 50);
+  if (check) await consume(env, `check-user:${uid}`, 100);
+  else await consume(env, `image-week-user:${uid}`, 300, 1, 604800);
   // Preserve the shared conservative provider budget; this is not billing telemetry.
   await consume(env, 'ai-budget', 8000, check ? 1000 : model.endsWith('9b') ? 1800 : 150);
 }
