@@ -1,0 +1,8 @@
+/// Product display only: fixed proportions, independent of avatar measurements.
+String designMannequinInstructions(bool male) =>
+    'Display the complete outfit on a realistic full-body display mannequin with a complete head. '
+    'The face is smooth and featureless: no eyes, eyebrows, nose, mouth or facial hair. '
+    '${male ? 'Use a male-proportioned mannequin with a smooth head.' : 'Use a female-proportioned mannequin; neat natural-looking hair is allowed, tucked under headwear when present.'} '
+    'Use consistent standard adult display proportions and a fixed neutral pose, independent of user body measurements. '
+    'Show no measurement labels. This is a product mannequin, not a real person. '
+    'Wear selected headwear naturally on the head. Keep the whole head, garment hem and feet in frame.';

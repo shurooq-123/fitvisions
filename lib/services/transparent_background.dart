@@ -21,12 +21,15 @@ Future<Uint8List> removeStudioMatte(Uint8List source) async {
   // to the border so matching colours enclosed inside the outfit survive.
   final backgrounds = <List<int>>[];
   final patch = (width < height ? width : height) ~/ 40 + 1;
-  for (final corner in [
-    [0, 0],
-    [width - patch, 0],
-    [0, height - patch],
-    [width - patch, height - patch]
-  ]) {
+  // Sample the perimeter too: coloured studio gradients may be absent at
+  // the four corners but still touch the side edges. No interior sampling.
+  final samples = <List<int>>[];
+  for (var step = 0; step <= 8; step++) {
+    final x = ((width - patch) * step / 8).round();
+    final y = ((height - patch) * step / 8).round();
+    samples.addAll([[x, 0], [x, height - patch], [0, y], [width - patch, y]]);
+  }
+  for (final corner in samples) {
     final channels = [<int>[], <int>[], <int>[]];
     for (var y = corner[1]; y < corner[1] + patch; y++) {
       for (var x = corner[0]; x < corner[0] + patch; x++) {

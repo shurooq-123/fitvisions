@@ -1,3 +1,4 @@
+import '../services/design_mannequin.dart';
 import '../services/graduation_design.dart';
 import '../services/app_language.dart';
 import '../services/avatar_prompt.dart';
@@ -125,6 +126,11 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
           'Details': 'No embroidery',
         },
         if (lockedRegional) ...{
+          'Length': answers['Outfit type'] == dhofariClothes
+              ? 'Ankle-length front; long floor-trailing back'
+              : answers['Outfit type'] == traditionalOmaniClothes
+                  ? 'Knee-length dishdasha with separate sirwal'
+                  : 'Full-length dress',
           'Sleeves': 'Long sleeves',
           'Fabric': answers['Outfit type'] == dhofariClothes
               ? 'Velvet'
@@ -277,6 +283,10 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
         ...common,
         if (male) ...{
           'Headwear': ['Kumma', 'Kumma with Mussar'],
+          if (answers['Headwear'] != null)
+            'Kumma colour': baseQuestions['Favourite colour']!,
+          if (answers['Headwear'] == 'Kumma with Mussar')
+            'Mussar colour': baseQuestions['Favourite colour']!,
           'Bisht (optional)': ['No bisht', 'Add bisht'],
           'Dishdasha embroidery': omaniMaleEmbroidery,
         } else ...{
@@ -465,7 +475,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                                 prompt:
                                     '${selectedDress == null ? '' : 'The first image is the single selected garment reference: ${selectedDress.description}. Match its cut and details closely while applying the user preferences; output only one outfit. '} '
                                     '${templates.isEmpty ? '' : 'Reference image 0 shows the Omani garment cut and embroidery. Use the other Omani clothing references to understand how the pieces are worn. Preserve all mandatory Omani construction and embroidery from the reference; only recolour the fabric and embroidery as selected. Do not reinterpret the regional style. Ignore the reference models’ faces. '} '
-                                    'Create a photorealistic studio product photograph of ONLY the complete outfit, dressed on a realistic headless display mannequin. The mannequin must stop at the neck, with no head, face or human skin. ${graduation ? 'No jewellery except the graduation brooch if selected. No embroidery, lace or beading.' : 'No jewellery.'} Real fabric texture, realistic stitching and folds, not CGI, cartoon or illustration. Show every garment fully, including trousers and scarf when part of the outfit. Preserve the reference cut and embroidery placement. Soft neutral background, no text. Design preferences: ${details.entries.map((e) => '${e.key}: ${e.value}').join('; ')}.',
+                                    'Create a photorealistic studio product photograph of ONLY the complete outfit, ${designMannequinInstructions(male)} ${graduation ? 'No jewellery except the graduation brooch if selected. No embroidery, lace or beading.' : 'No jewellery.'} Real fabric texture, realistic stitching and folds, not CGI, cartoon or illustration. Show every garment fully, including trousers and scarf when part of the outfit. Preserve the reference cut and embroidery placement. Soft neutral background, no text. Design preferences: ${details.entries.map((e) => '${e.key}: ${e.value}').join('; ')}.',
                               )));
                 }),
                 const SizedBox(height: 12),
@@ -606,7 +616,8 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                       question.key == 'Age group' ||
                       question.key == 'Occasion' ||
                       question.key == 'Graduation stole' ||
-                      question.key == 'Graduation brooch') {
+                      question.key == 'Graduation brooch' ||
+                      question.key == 'Headwear') {
                     final valid = questions;
                     answers.removeWhere((key, value) =>
                         !valid.containsKey(key) ||

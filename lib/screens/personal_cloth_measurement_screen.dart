@@ -57,6 +57,11 @@ class _PersonalClothMeasurementScreenState
           context: context,
           builder: (context) => SafeArea(
                   child: Wrap(children: [
+                if (kind == 'personal')
+                  ListTile(
+                      leading: const Icon(Icons.camera_alt_outlined),
+                      title: const AppText('Camera'),
+                      onTap: () => Navigator.pop(context, ImageSource.camera)),
                 ListTile(
                     leading: const Icon(Icons.photo_library),
                     title: const AppText('Album'),
@@ -64,7 +69,9 @@ class _PersonalClothMeasurementScreenState
               ])));
       if (source == null) return;
       final image = await ImagePicker().pickImage(
-          source: source, maxWidth: 2048, maxHeight: 2048, imageQuality: 90);
+          source: source,
+          preferredCameraDevice: kind == 'personal' ? CameraDevice.front : CameraDevice.rear,
+          maxWidth: 2048, maxHeight: 2048, imageQuality: 90);
       if (image == null || !mounted) return;
       final edited = await editPhoto(context, image.path);
       if (edited == null || !mounted) return;

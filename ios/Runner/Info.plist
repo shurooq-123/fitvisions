@@ -25,7 +25,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a clothing photo for your design or a skin photo for an optional colour estimate. You confirm before photos are sent to Cloudflare AI.</string>
+	<string>Take a personal face photo for your avatar. Your selected photo is sent to AI to check that it contains a clear face before it is accepted.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Select clothing and personal photos for your avatar preview.</string>
 	<key>UILaunchStoryboardName</key>

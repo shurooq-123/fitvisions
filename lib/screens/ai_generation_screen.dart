@@ -1,3 +1,4 @@
+import '../services/design_mannequin.dart';
 import '../services/avatar_generation_navigation.dart';
 import 'ai_assistance_screen.dart';
 import 'photo_editor_screen.dart';
@@ -532,10 +533,10 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     final clothingBytes =
         clothing == null ? null : await imageReference(clothing);
     final portrait = widget.personalPhoto;
+    final portraitBytes =
+        portrait == null ? null : await imageReference(portrait);
     var body = generatedBodyReference;
     if (body == null || !mapEquals(bodyReferenceMeasurements, measurements)) {
-      final portraitBytes =
-          portrait == null ? null : await imageReference(portrait);
       final guide = gender == null
           ? null
           : await renderBodyReferenceSheet(
@@ -570,7 +571,8 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     );
     return generator(
         '$prompt ${clothingBytes != null && gender == AvatarGender.female ? regionalTryOnAccessories : ""}',
-        [body, if (clothingBytes != null) clothingBytes]);
+        [body, if (clothingBytes != null) clothingBytes,
+          if (portraitBytes != null) portraitBytes]);
   }
 
   void rotateAvatar(int step) {
@@ -753,7 +755,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
         : widget.prompt;
     return (widget.generator ?? AiGenerationService.generate)(
       editImage
-          ? 'Edit reference image 0: $editInstructions. ${structureChanged ? 'Reshape the same dressed figure using these body measurements in cm: $measurements. Preserve the garment design.' : ''} $genderInstruction $bodyInstruction Preserve all other details. ${widget.compactDesignResult ? 'Photorealistic clothing on a headless mannequin; no head, face, real person or jewellery.' : 'Fully clothed, non-explicit fashion image.'} ${widget.outfitDetails}'
+          ? 'Edit reference image 0: $editInstructions. ${structureChanged ? 'Reshape the same dressed figure using these body measurements in cm: $measurements. Preserve the garment design.' : ''} $genderInstruction $bodyInstruction Preserve all other details. ${widget.compactDesignResult ? '${designMannequinInstructions(widget.avatarGender == AvatarGender.male)} No added jewellery.' : 'Fully clothed, non-explicit fashion image.'} ${widget.outfitDetails}'
           : '${widget.outfitDetails} $basePrompt$genderInstruction$bodyInstruction ${edit ? 'Additional requested changes: $editInstructions' : ''}',
       photos,
     );
