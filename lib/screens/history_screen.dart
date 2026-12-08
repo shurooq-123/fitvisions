@@ -55,7 +55,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       'Sunday'
     ];
     String two(int n) => n.toString().padLeft(2, '0');
-    return '${days[date.weekday - 1]}, ${two(date.day)}/${two(date.month)}/${date.year} • ${two(date.hour)}:${two(date.minute)}';
+    return '${tr(days[date.weekday - 1])}, ${two(date.day)}/${two(date.month)}/${date.year} • ${two(date.hour)}:${two(date.minute)}';
   }
 
   void showDetails(Map<String, dynamic> data) =>

@@ -1,9 +1,7 @@
-import 'app_language.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'notification_service.dart';
@@ -28,18 +26,12 @@ class EventNotificationService {
       final entry = jsonEncode({'uid': uid, 'kind': kind, 'id': id});
       if (!pending.contains(entry)) {
         await prefs.setStringList(key, [...pending, entry]);
-        NotificationService.messenger.currentState?.showSnackBar(SnackBar(
-            content: AppText(message),
-            action: SnackBarAction(
-                label: 'Notifications',
-                onPressed: () => NotificationService.navigator.currentState
-                    ?.pushNamed('/notifications'))));
+        NotificationService.showBanner(message);
       }
       unawaited(flush());
     } catch (_) {
-      NotificationService.messenger.currentState?.showSnackBar(const SnackBar(
-          content: AppText(
-              'تم الحفظ، لكن تعذر تجهيز إشعار البريد. | Saved, but the email notification could not be queued.')));
+      NotificationService.showBanner(
+          'تم الحفظ، لكن تعذر تجهيز إشعار البريد. | Saved, but the email notification could not be queued.');
     }
   }
 

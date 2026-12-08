@@ -1,0 +1,6 @@
+/// Applied to every image request, including history edits and recommendations.
+const traditionalOutfitPolicy =
+    'TRADITIONAL OUTFIT LOCK: If the selected/reference outfit is traditional, preserve its exact regional identity, pieces, hem length, sleeves and embroidery placement. Only requested colour and measured fit may vary; styling advice cannot override this. '
+    'Female Omani: vivid patterned Breesam, chest/cuff SHAK beadwork, ornate hem and sirwal ankles; embroidered lihaf and sirwal MUST share EXACTLY the same base hue and shade. Mukhawar retains raised chest/cuff beadwork. Sewn beadwork is not removable jewellery. '
+    'Omani menswear MUST remain one continuous long-sleeved collarless dishdasha ending at the ankle bones, with the SAME kumma or mussar as the outfit reference. Never shorten it or substitute a shirt, visible trousers, kurta, shalwar kameez or suit. A bare-headed portrait cannot remove headwear. '
+    'Kumma: structured brimless cylindrical white cotton cap, circular top, coloured embroidered motifs and small eyelets with WHITE fabric visible between stitches; selected colour is thread only. Never a solid-colour cap, fez or knitted dome. Dishdasha tassel and fine stitching match the dishdasha, not the headwear.';

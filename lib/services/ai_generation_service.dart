@@ -1,3 +1,4 @@
+import 'traditional_outfit_policy.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -43,7 +44,7 @@ class AiGenerationService {
     }
     final data = await _post('/generate', {
       'prompt':
-          '$prompt Background requirement: use a completely flat pale blush pink backdrop matching the FitVisions app, RGB 250 240 243, hex FAF0F3. Render this as the final solid background, not a transparency mask. Keep the entire subject inside the image with clear empty margins on all four sides. The backdrop must be uniform, without texture, shadows, coloured clouds or checkerboard patterns. No white background, white border, studio wall, floor line or gradient. Use soft diffuse neutral lighting, balanced exposure and clear textile detail. No bloom, glare, blown highlights, colour cast or luminous halo. Preserve the subject and clothing colours; change only the surrounding background.',
+          '$prompt $traditionalOutfitPolicy Background: uniform solid app blush #FAF0F3 (RGB 250 240 243), not transparency. Full subject with clear margins. No white border, wall, floor line, texture, gradient, clouds, shadows or checkerboard. Soft neutral diffuse light, balanced exposure, clear textile detail. No glare, bloom, halo or blown highlights. Preserve clothing and skin colours.',
       'images': refs,
       if (seed != null) 'seed': seed,
     });
@@ -57,7 +58,7 @@ class AiGenerationService {
       String prompt, List<String> references, String model) async {
     final data = await _post('/generate', {
       'prompt':
-          '$prompt Background requirement: use a completely flat pale blush pink backdrop matching the FitVisions app, RGB 250 240 243, hex FAF0F3. Render this as the final solid background, not a transparency mask. Keep the entire subject inside the image with clear empty margins on all four sides. The backdrop must be uniform, without texture, shadows, coloured clouds or checkerboard patterns. No white background, white border, studio wall, floor line or gradient. Use soft diffuse neutral lighting, balanced exposure and clear textile detail. No bloom, glare, blown highlights, colour cast or luminous halo. Preserve the subject and clothing colours; change only the surrounding background.',
+          '$prompt $traditionalOutfitPolicy Background: uniform solid app blush #FAF0F3 (RGB 250 240 243), not transparency. Full subject with clear margins. No white border, wall, floor line, texture, gradient, clouds, shadows or checkerboard. Soft neutral diffuse light, balanced exposure, clear textile detail. No glare, bloom, halo or blown highlights. Preserve clothing and skin colours.',
       'images': references,
       'model': model,
       'seed': 42

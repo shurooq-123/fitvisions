@@ -116,7 +116,7 @@ void main() {
     expect(find.text('Gender'), findsNothing);
     expect(find.text('Waist: 75 cm'), findsOneWidget);
     expect(sent!['skinTone'], 'Deep');
-    expect(sent!['preferences'], contains('distinct cuts'));
+    expect(sent!['preferences'], contains('exact same clothing category'));
     expect(sent!['measurements']['Shoulders'], '40');
     expect(sent!['measurements']['Waist'], '75');
     expect(sent!['preferences'], contains('Blue dress'));

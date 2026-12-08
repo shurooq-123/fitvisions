@@ -17,18 +17,90 @@ class NotificationService {
   static final messenger = GlobalKey<ScaffoldMessengerState>();
   static final status = ValueNotifier<String?>(null);
   static String? _registeredUid;
+  static String? _deviceToken;
+  static OverlayEntry? _banner;
+  static Timer? _bannerTimer;
+
+  static void dismissBanner() {
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
+    _banner?.remove();
+    _banner?.dispose();
+    _banner = null;
+  }
+
+  static void showBanner(String message) {
+    final overlay = navigator.currentState?.overlay;
+    if (overlay == null) return;
+    dismissBanner();
+    _banner = OverlayEntry(
+        builder: (context) => Positioned(
+              top: 0,
+              left: 12,
+              right: 12,
+              child: SafeArea(
+                  bottom: false,
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: Material(
+                          color: Theme.of(context).colorScheme.surface,
+                          elevation: 5,
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                              onTap: () {
+                                dismissBanner();
+                                navigator.currentState
+                                    ?.pushNamed('/notifications');
+                              },
+                              child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 10),
+                                  child: Row(children: [
+                                    Icon(Icons.notifications_outlined,
+                                        size: 22,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                        child: Semantics(
+                                            liveRegion: true,
+                                            child: AppText(message,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium))),
+                                    SizedBox(
+                                        width: 40,
+                                        height: 40,
+                                        child: IconButton(
+                                            tooltip: MaterialLocalizations.of(
+                                                    context)
+                                                .closeButtonTooltip,
+                                            onPressed: dismissBanner,
+                                            icon: const Icon(Icons.close,
+                                                size: 18))),
+                                  ]))),
+                        )),
+                  )),
+            ));
+    overlay.insert(_banner!);
+    _bannerTimer = Timer(const Duration(seconds: 4), dismissBanner);
+  }
 
   static Future<void> start() async {
     FirebaseMessaging.onBackgroundMessage(backgroundNotification);
+    AppLanguage.locale.addListener(() {
+      final token = _deviceToken;
+      if (token != null) unawaited(_saveToken(token).catchError((_) {}));
+    });
     FirebaseMessaging.onMessage.listen((message) {
       if (FirebaseAuth.instance.currentUser?.uid != message.data['uid']) return;
-      messenger.currentState?.showSnackBar(SnackBar(
-          content: AppText(
-              message.notification?.body ?? 'You have a new notification'),
-          action: SnackBarAction(
-              label: 'View',
-              onPressed: () =>
-                  navigator.currentState?.pushNamed('/notifications'))));
+      showBanner(message.notification?.body ?? 'You have a new notification');
     });
     void open(RemoteMessage message) {
       if (FirebaseAuth.instance.currentUser?.uid == message.data['uid']) {
@@ -42,6 +114,8 @@ class NotificationService {
       WidgetsBinding.instance.addPostFrameCallback((_) => open(initial));
     }
     FirebaseAuth.instance.authStateChanges().listen((user) async {
+      dismissBanner();
+      _deviceToken = null;
       try {
         if (_registeredUid != null && _registeredUid != user?.uid) {
           // Invalidate the device token on account switch, preventing delivery to a former account.
@@ -67,6 +141,7 @@ class NotificationService {
   static Future<void> _saveToken(String token) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    _deviceToken = token;
     await FirebaseFirestore.instance
         .collection('users')
         .doc(user.uid)
@@ -74,6 +149,7 @@ class NotificationService {
         .doc(token)
         .set({
       'token': token,
+      'language': AppLanguage.locale.value.languageCode,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

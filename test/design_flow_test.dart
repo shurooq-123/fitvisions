@@ -251,7 +251,7 @@ void main() {
       'Headwear': 'Kumma with Mussar',
       'Bisht (optional)': 'Add bisht',
     });
-    expect(formal, contains('mussar around the kumma'));
+    expect(formal, contains('fully covering the kumma underneath'));
     expect(formal, contains('Add an open bisht'));
     final woman = omaniOutfitInstructions(false, const {});
     expect(woman, contains('knee-length or just-below-knee'));
@@ -276,8 +276,10 @@ void main() {
     await select('Gender / clothing style', 'Female');
     await select('Age group', 'Adult (18–29)');
     await select('Occasion', 'Graduation');
-    await select('Outfit type', 'Graduation dress');
+    await select('Outfit type', 'Graduation gown');
     await select('Gown style', 'Open academic gown');
+    await select('Under-gown outfit', 'Long dress');
+    await select('Under-gown colour', 'White');
     await select('Graduation cap', 'Yes');
     await select('Graduation brooch', 'Yes');
     await select('Brooch colour', 'Silver');
@@ -298,6 +300,7 @@ void main() {
     expect(screen.prompt, contains('Length: Long'));
     expect(screen.outfitDetails, contains('NO embroidery'));
     expect(screen.outfitDetails, contains('one Silver graduation brooch'));
+    expect(screen.outfitDetails, contains('Long dress, in White'));
   });
   test(
       'avatar is a CGI character with measured proportions and optional references',

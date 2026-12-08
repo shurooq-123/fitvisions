@@ -570,9 +570,12 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       changes: edit ? editInstructions : '',
     );
     return generator(
-        '$prompt ${clothingBytes != null && gender == AvatarGender.female ? regionalTryOnAccessories : ""}',
-        [body, if (clothingBytes != null) clothingBytes,
-          if (portraitBytes != null) portraitBytes]);
+        '$prompt ${clothingBytes != null && gender == AvatarGender.female ? tryOnAccessoryInstructions('${widget.outfitDetails} ${clothingTemplates[clothingPhoto] ?? garmentCut?.name ?? 'uploaded outfit'}') : ""}',
+        [
+          body,
+          if (clothingBytes != null) clothingBytes,
+          if (portraitBytes != null) portraitBytes
+        ]);
   }
 
   void rotateAvatar(int step) {

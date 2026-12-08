@@ -4,8 +4,8 @@ import 'dress_reference.dart';
 const omaniMaleFabrics = [
   'Cotton',
   'Cotton-polyester blend',
+  'Polyester',
   'Wool',
-  'No preference'
 ];
 const omaniFemaleFabrics = [
   'Breesam (silk)',
@@ -61,7 +61,6 @@ class OmaniMaleReference extends DressReference {
   @override
   int score(Map<String, String> answers) =>
       (answers['Fabric'] == fabric ? 10 : 0) +
-      (answers['Dishdasha embroidery'] == embroidery ? 5 : 0) +
       (answers['Favourite colour'] == colour ? 3 : 0);
 }
 
@@ -137,7 +136,7 @@ String omaniOutfitInstructions(bool male, Map<String, String> answers) {
       mukhawarClothes =>
         'MUKHAWAR: long flowing dress in the chosen silk, crepe or lined chiffon, with coloured fabric patterns and embroidery on chest and sleeves. Add a matching head scarf in colours from the fabric. $mukhawarConstruction',
       _ =>
-        'OMANI WOMEN THREE-PIECE OUTFIT: knee-length or just-below-knee embroidered dishdasha, separate visible sirwal with embroidered lower legs, and lihaf on the head and shoulders. The lihaf MUST have the same base colour as the sirwal. ${omaniLihafInstructions(answers)} Match reference embroidery placement on chest, cuffs and lower hem. Do not replace with an ankle-length gown. No Dhofari trailing hem; keep the embroidered sirwal legs clearly visible.',
+        'OMANI WOMEN THREE-PIECE OUTFIT: knee-length or just-below-knee embroidered dishdasha, separate visible sirwal with embroidered lower legs, and lihaf on the head and shoulders. The lihaf MUST have the same base colour as the sirwal. ${omaniLihafInstructions(answers)} $omaniBreesamDetails Match reference embroidery placement on chest, cuffs and lower hem. Do not replace with an ankle-length gown. No Dhofari trailing hem; keep the embroidered sirwal legs clearly visible.',
     };
     return '$cut Fabric: ${answers['Fabric'] ?? ''}. Embroidery: ${answers['Dress embroidery'] ?? ''}. '
         'Apply the selected colours. Keep the entire outfit and feet in frame. '
@@ -150,9 +149,11 @@ String omaniOutfitInstructions(bool male, Map<String, String> answers) {
   return 'TRADITIONAL OMANI MEN’S OUTFIT. The two core pieces are a long-sleeved, '
       'ankle-length, collarless Omani dishdasha with a short neck tassel and an '
       'embroidered Omani kumma cap worn on the head. '
-      '${mussar ? 'Wrap an Omani mussar around the kumma as traditional headwear.' : 'Keep the embroidered kumma clearly visible, with no wrapped headwear.'} '
+      '${mussar ? 'Wrap an Omani mussar around the head, fully covering the kumma underneath. Only the woven mussar is visible, not the embroidered cap. Preserve its Omani wrapped folds, not a separate exposed cap.' : 'Keep the Omani kumma clearly visible: brimless cylindrical sides with a circular top, structured white cotton, fine repeating coloured embroidery and small stitched eyelets on sides and crown. Visible white fabric between motifs, no solid-colour fill, no brim, pointed fez or knitted dome. No wrapped headwear.'} '
       '${bisht ? 'Add an open bisht over the dishdasha, keeping the dishdasha visible underneath.' : 'Wear the dishdasha without a bisht.'} '
       '${omaniHeadwearColours(answers)} Keep the head and ankle-length hem in frame. '
+      'Fixed authentic Omani construction: plain fabric, fine cotton-thread stitching at neckline, chest opening and sleeve ends, with the short neck tassel (farakha) and stitching in the SAME colour as the dishdasha, never matched to the cap or mussar colour. No decorative floral, beaded, gold or silver embroidery. Fabric: ${answers['Fabric'] ?? 'Cotton'}. '
+      '${bisht && answers['Bisht colour'] != null ? 'Bisht colour: ${answers['Bisht colour']}.' : ''} '
       'Do not replace the dishdasha with a shirt, visible trousers, a suit, or a different regional robe.';
 }
 
@@ -190,19 +191,34 @@ DressReference selectOmaniFemaleReference(Map<String, String> answers) {
   if (answers['Outfit type'] == dhofariClothes) {
     candidates.removeWhere((r) => r.id == 'dhofari-1');
   }
+  if (answers['Outfit type'] == mukhawarClothes) {
+    return candidates.firstWhere((r) => r.id == 'mukhawar-2');
+  }
   return candidates.firstWhere((r) => r.colour == answers['Favourite colour'],
       orElse: () => candidates.first);
 }
 
 const regionalOutfitReferences = <RegionalOutfitReference>[
-  RegionalOutfitReference('omani-1', 'images/omani_reference_1.png', 'Burgundy',
-      traditionalOmaniClothes, [.285, .17, .715, .86]),
+  RegionalOutfitReference(
+      'omani-1',
+      'images/omani_breesam_burgundy_reference.png',
+      'Burgundy',
+      traditionalOmaniClothes,
+      [.285, .17, .715, .86]),
   RegionalOutfitReference('omani-2', 'images/omani_reference_2.png', 'Ivory',
       traditionalOmaniClothes, [.32, .04, .68, .96]),
-  RegionalOutfitReference('omani-3', 'images/omani_reference_3.png', 'Mustard',
-      traditionalOmaniClothes, [.285, .17, .715, .86]),
-  RegionalOutfitReference('omani-4', 'images/omani_reference_4.png', 'Orange',
-      traditionalOmaniClothes, [.285, .17, .715, .86]),
+  RegionalOutfitReference(
+      'omani-3',
+      'images/omani_breesam_yellow_reference.png',
+      'Mustard',
+      traditionalOmaniClothes,
+      [.285, .17, .715, .86]),
+  RegionalOutfitReference(
+      'omani-4',
+      'images/omani_breesam_orange_reference.png',
+      'Orange',
+      traditionalOmaniClothes,
+      [.285, .17, .715, .86]),
   RegionalOutfitReference('dhofari-1', 'images/dhofari_reference_1.png',
       'Emerald', dhofariClothes, [.32, .04, .68, .96]),
   RegionalOutfitReference('dhofari-2', 'images/dhofari_reference_2.png',
@@ -213,8 +229,12 @@ const regionalOutfitReferences = <RegionalOutfitReference>[
       dhofariClothes, [.32, .04, .68, .96]),
   RegionalOutfitReference('mukhawar-1', 'images/mukhawar_reference_1.png',
       'Pink', mukhawarClothes, [.285, .17, .715, .90]),
-  RegionalOutfitReference('mukhawar-2', 'images/mukhawar_reference_2.png',
-      'Burgundy', mukhawarClothes, [.285, .17, .715, .90]),
+  RegionalOutfitReference(
+      'mukhawar-2',
+      'images/mukhawar_beadwork_reference.png',
+      'Burgundy',
+      mukhawarClothes,
+      [.285, .17, .715, .90]),
   RegionalOutfitReference('mukhawar-3', 'images/mukhawar_reference_3.png',
       'Peach', mukhawarClothes, [.32, .04, .68, .96]),
   RegionalOutfitReference('mukhawar-4', 'images/mukhawar_reference_4.png',
@@ -233,7 +253,7 @@ String omaniProductInstructions(bool male, Map<String, String> answers) {
           mukhawarClothes =>
             'Long flowing mukhawar in silk, crepe or lined chiffon, patterned fabric, embroidery on chest and sleeves, with a matching scarf. $mukhawarConstruction',
           _ =>
-            'Three separate matching pieces: knee-length Omani dishdasha, sirwal trousers and lihaf. The lihaf and sirwal MUST share the same base colour. ${omaniLihafInstructions(answers)} Preserve the reference chest panel, cuff and hem embroidery, and embroidered lower trouser legs. No Dhofari rear train; retain three distinct garments and visible sirwal legs.',
+            'Three separate matching pieces: knee-length Omani dishdasha, sirwal trousers and lihaf. $omaniBreesamDetails The lihaf and sirwal MUST share the same base colour. ${omaniLihafInstructions(answers)} Preserve the reference chest panel, cuff and hem embroidery, and embroidered lower trouser legs. No Dhofari rear train; retain three distinct garments and visible sirwal legs.',
         };
   final embroideryColour = answers['Embroidery colour'];
   final threadRules = embroideryColour == 'Gold'
@@ -247,8 +267,14 @@ String omaniProductInstructions(bool male, Map<String, String> answers) {
 String omaniLihafInstructions(Map<String, String> answers) {
   final colour = answers['Sirwal and lihaf colour'];
   return '${colour == null || colour == 'No preference' ? 'Choose a coordinated colour for both sirwal and lihaf.' : 'Both sirwal and lihaf must be $colour, independently of the dishdasha colour.'} '
+      'Sirwal and lihaf MUST use the EXACT SAME base hue, shade and saturation, not merely coordinating colours. The dishdasha may have a different selected colour. '
       'The Omani lihaf MUST be embroidered, never plain: preserve the reference decorative embroidered border and scattered motifs, with coordinated metallic detailing. Follow the supplied Omani reference images for the three-piece construction and embroidery placement.';
 }
+
+const omaniBreesamDetails =
+    'WOMENS OMANI REFERENCE DETAILS: vivid richly patterned Breesam silk with visible lustre and woven floral/arabesque decoration across the fabric, never plain matte fabric. '
+    'Preserve the elongated decorated chest panel, raised SHAK beads/crystals on chest and cuffs, the ornate lower dishdasha border, fitted sirwal ankle panels with dense geometric embroidery, and the embroidered lihaf border and scattered motifs. '
+    'Sirwal and lihaf have EXACTLY the same base hue and shade. Keep the knee-length dishdasha and both separate sirwal legs visible. These womens details never apply to mens dishdasha.';
 
 // Construction constraints are shared by product design and virtual try-on.
 const dhofariConstruction =
@@ -262,16 +288,19 @@ const dhofariConstruction =
 const mukhawarConstruction =
     'MUKHAWAR CONSTRUCTION ONLY: one long flowing dress with a continuous skirt, '
     'NO visible sirwal, trousers, leggings or separate pant legs, and no Dhofari rear train. '
-    'Preserve the patterned fabric, chest and sleeve embroidery and coordinated sheila from its own reference.';
+    'Preserve the reference fabric and prominent SHAK beadwork: dense raised floral crystals, beads and sequins around the neckline in a long chest panel, repeated on broad sleeve cuffs. This is sewn garment decoration, not removable jewellery; retain it even when jewellery is excluded. Keep the same motif placement and density as the supplied mukhawar beadwork reference, with a coordinated sheila. Do not substitute plain printed flowers for the raised chest and cuff beadwork.';
 
 String omaniHeadwearColours(Map<String, String> answers) {
   final kumma = answers['Kumma colour'];
   final mussar = answers['Mussar colour'];
   return [
-    if (kumma != null && kumma != 'No preference')
-      'Use $kumma as the kumma base colour; preserve its traditional embroidery.',
+    if (answers['Headwear'] == 'Kumma' &&
+        kumma != null &&
+        kumma != 'No preference')
+      'Use $kumma for the kumma EMBROIDERY THREAD ONLY, over a WHITE cotton base with white clearly visible between the stitched motifs; never a solid $kumma cap.',
     if (answers['Headwear'] == 'Kumma with Mussar' &&
-        mussar != null && mussar != 'No preference')
+        mussar != null &&
+        mussar != 'No preference')
       'Use $mussar as the mussar base colour; preserve its woven pattern and Omani wrapping.',
     'Headwear colours are independent of the dishdasha colour.',
   ].join(' ');

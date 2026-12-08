@@ -112,7 +112,10 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
   };
 
   String? get occasion => answers['Occasion'];
-  bool get graduation => occasion == 'Graduation' && !traditional;
+  bool get graduation =>
+      occasion == 'Graduation' &&
+      !traditional &&
+      answers['Outfit type'] != 'Graduation dress';
   bool get lockedRegional => traditional && !male;
 
   Map<String, String> get designDetails => {
@@ -178,7 +181,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
         'Graduation' => ['Graduation gown'],
         'Work / formal event' => ['Formal suit', 'Casual outfit'],
         'Birthday' => ['Casual outfit', 'Formal suit'],
-        'Everyday' => [traditionalOmaniClothes, 'Casual outfit'],
+        'Everyday' => ['Casual outfit'],
         _ => [
             traditionalOmaniClothes,
             'Formal suit',
@@ -189,12 +192,17 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
     }
     return switch (occasion) {
       'Bridal dress' => ['Bridal gown', ...femaleRegionalOutfits],
-      'Graduation' => ['Graduation dress', ...femaleRegionalOutfits],
-      'Eid' || 'Wedding guest' || 'Birthday' || 'Everyday' => [
+      'Graduation' => ['Graduation gown', 'Graduation dress'],
+      'Eid' || 'Wedding guest' => [
           ...femaleRegionalOutfits,
+          'Dress',
           'Other outfits'
         ],
-      _ => ['Other outfits'],
+      'Birthday' => ['Dress', 'Other outfits'],
+      'Everyday' => ['Dress', 'Casual outfit'],
+      'Work / formal event' => ['Dress', 'Formal suit'],
+      'Sports / training' => ['Sportswear'],
+      _ => ['Dress', 'Other outfits'],
     };
   }
 
@@ -283,12 +291,13 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
         ...common,
         if (male) ...{
           'Headwear': ['Kumma', 'Kumma with Mussar'],
-          if (answers['Headwear'] != null)
+          if (answers['Headwear'] == 'Kumma')
             'Kumma colour': baseQuestions['Favourite colour']!,
           if (answers['Headwear'] == 'Kumma with Mussar')
             'Mussar colour': baseQuestions['Favourite colour']!,
           'Bisht (optional)': ['No bisht', 'Add bisht'],
-          'Dishdasha embroidery': omaniMaleEmbroidery,
+          if (answers['Bisht (optional)'] == 'Add bisht')
+            'Bisht colour': baseQuestions['Favourite colour']!,
         } else ...{
           'Embroidery colour': ['Multicoloured', 'Gold', 'Silver'],
         },
@@ -303,6 +312,12 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
       return {
         ...common,
         'Gown style': ['Closed academic gown', 'Open academic gown'],
+        if (answers['Gown style'] == 'Open academic gown') ...{
+          'Under-gown outfit': male
+              ? ['Shirt and trousers', 'Formal suit']
+              : ['Long dress', 'Blouse and trousers'],
+          'Under-gown colour': baseQuestions['Favourite colour']!,
+        },
         'Graduation cap': ['Yes', 'No'],
         'Graduation brooch': ['Yes', 'No'],
         'Graduation stole': ['Yes', 'No'],
@@ -315,7 +330,10 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
       };
     }
 
-    if (!male) {
+    if (!male &&
+        type != 'Casual outfit' &&
+        type != 'Formal suit' &&
+        type != 'Sportswear') {
       return {
         ...common,
         'Style': switch (occasion) {
@@ -397,6 +415,15 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
   }
 
   List<String> occasionOptions(String key) {
+    if (occasion == 'Graduation') {
+      return switch (key) {
+        'Sleeves' => ['Long sleeves'],
+        'Length' => ['Long'],
+        'Details' => ['Minimal'],
+        'Fabric' => ['Crepe', 'Cotton blend'],
+        _ => baseQuestions[key]!,
+      };
+    }
     if (occasion == 'Work / formal event') {
       return switch (key) {
         'Silhouette' => ['Sheath', 'A-line', 'No preference'],
@@ -615,9 +642,11 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                       question.key == 'Outfit type' ||
                       question.key == 'Age group' ||
                       question.key == 'Occasion' ||
+                      question.key == 'Gown style' ||
                       question.key == 'Graduation stole' ||
                       question.key == 'Graduation brooch' ||
-                      question.key == 'Headwear') {
+                      question.key == 'Headwear' ||
+                      question.key == 'Bisht (optional)') {
                     final valid = questions;
                     answers.removeWhere((key, value) =>
                         !valid.containsKey(key) ||

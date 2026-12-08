@@ -6,7 +6,9 @@ import 'package:fitvisions/services/omani_outfit.dart';
 import 'package:fitvisions/services/graduation_design.dart';
 
 void main() {
-  testWidgets('Headwear colours follow selection and hidden mussar colour is cleared', (tester) async {
+  testWidgets(
+      'Headwear colours follow selection and hidden mussar colour is cleared',
+      (tester) async {
     await tester.pumpWidget(const MaterialApp(home: CreateClothesScreen()));
     Future<void> select(String key, String value) async {
       final field = find.byKey(ValueKey(key));
@@ -16,22 +18,29 @@ void main() {
       await tester.tap(find.text(value).last);
       await tester.pumpAndSettle();
     }
+
     await select('Gender / clothing style', 'Male');
     await select('Occasion', 'Eid');
     await select('Outfit type', traditionalOmaniClothes);
-    await select('Headwear', 'Kumma with Mussar');
+    await select('Headwear', 'Kumma');
     await select('Kumma colour', 'White');
+    await select('Headwear', 'Kumma with Mussar');
+    expect(find.byKey(const ValueKey('Kumma colour')), findsNothing);
     await select('Mussar colour', 'Red');
     final dynamic state = tester.state(find.byType(CreateClothesScreen));
-    var prompt = omaniProductInstructions(true, Map<String, String>.from(state.designDetails));
-    expect(prompt, contains('White as the kumma base colour'));
+    var prompt = omaniProductInstructions(
+        true, Map<String, String>.from(state.designDetails));
+    expect(
+        prompt, isNot(contains('White for the kumma EMBROIDERY THREAD ONLY')));
+    expect(state.answers['Kumma colour'], isNull);
     expect(prompt, contains('Red as the mussar base colour'));
     expect(prompt, contains('mannequin with a complete head'));
     expect(prompt, contains('independent of user body measurements'));
     await select('Headwear', 'Kumma');
     expect(find.byKey(const ValueKey('Mussar colour')), findsNothing);
     expect(state.answers['Mussar colour'], isNull);
-    prompt = omaniProductInstructions(true, Map<String, String>.from(state.designDetails));
+    prompt = omaniProductInstructions(
+        true, Map<String, String>.from(state.designDetails));
     expect(prompt, isNot(contains('Red as the mussar')));
   });
   testWidgets(
@@ -50,10 +59,11 @@ void main() {
     await select('Gender / clothing style', 'Female');
     await select('Age group', 'Adult (18–29)');
     await select('Occasion', 'Graduation');
-    await select('Outfit type', 'Graduation dress');
+    await select('Outfit type', 'Graduation gown');
     await select('Graduation cap', 'Yes');
     await select('Graduation brooch', 'Yes');
     await select('Brooch colour', 'Silver');
+    await select('Occasion', 'Eid');
     await select('Outfit type', traditionalOmaniClothes);
     for (final field in [
       'Fabric',

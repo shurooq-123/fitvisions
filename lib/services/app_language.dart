@@ -28,6 +28,15 @@ class AppLanguage {
 }
 
 String tr(String text) {
+  final paragraphs = text.split('\n\n');
+  if (paragraphs.length == 2 &&
+      RegExp(r'[\u0600-\u06ff]').hasMatch(paragraphs.first) &&
+      !RegExp(r'[\u0600-\u06ff]').hasMatch(paragraphs.last)) {
+    return AppLanguage.locale.value.languageCode == 'ar'
+        ? paragraphs.first
+        : paragraphs.last;
+  }
+
   if (text.contains(' | ') && RegExp(r'[\u0600-\u06ff]').hasMatch(text)) {
     final pieces = text.split(' | ');
     if (pieces.length == 2)
@@ -50,6 +59,16 @@ String tr(String text) {
   final colon = text.indexOf(': ');
   if (colon > 0 && arabic.containsKey(text.substring(0, colon)))
     return '${tr(text.substring(0, colon))}: ${tr(text.substring(colon + 2))}';
+  // History titles are composed from stable English labels and saved options.
+  // Translate known UI fragments only; keep user-authored text and data intact.
+  if (RegExp(r'^(Generated|Edited|Subscription|Measurements|Profile|Payment)\b')
+      .hasMatch(text)) {
+    final keys = arabic.keys.where((k) => k.isNotEmpty).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    final pattern = RegExp(
+        '(?<![A-Za-z])(?:${keys.map(RegExp.escape).join('|')})(?![A-Za-z])');
+    return text.replaceAllMapped(pattern, (m) => arabic[m[0]]!);
+  }
   return text;
 }
 

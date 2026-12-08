@@ -1,5 +1,4 @@
 import 'measurement_avatar.dart';
-import 'omani_outfit.dart' show dhofariConstruction, mukhawarConstruction;
 
 import 'avatar_gender.dart';
 export 'avatar_gender.dart';
@@ -150,14 +149,23 @@ String cloudMeasuredAvatarPrompt(
       'Do not slim the body, pull in the abdomen, narrow the shoulders, or hide the torso in a baggy garment. '
       '$outfit '
       '${hasClothing ? 'Reference image 1 is the outfit only. Preserve its color, pattern, neckline, sleeves, and hem. Ignore any person or body in that reference.' : 'Use a simple neutral outfit.'} '
-      '${hasPortrait ? 'Reference image ${hasClothing ? 2 : 1} is the original personal face photo. Preserve that same identity, face shape, eyes, eyebrows, nose, lips and skin tone on the avatar. Use it for facial identity only; keep the measured body from image 0. Do not replace the face with a generic model or the clothing-reference person.' : _blankAvatarFace} '
+      '${hasPortrait ? 'Reference image ${hasClothing ? 2 : 1} is the original personal face photo. Preserve that same identity, face shape, eyes, eyebrows, nose, lips and skin tone on the avatar. Use it for facial identity only; keep the measured body from image 0. The clothing reference exclusively controls headwear: retain its kumma cap or wrapped Omani mussar on this same person. A bare head or different hairstyle in the face photo must NEVER remove, replace or uncover the clothing-reference headwear. Fit the headwear around the preserved face; keep the mussar folds or kumma embroidery intact. Do not replace the face with a generic model or the clothing-reference person.' : _blankAvatarFace} '
       '${changes.isEmpty ? '' : 'Requested garment changes: $changes.'}';
 }
 
+String tryOnAccessoryInstructions(String context) {
+  final selected = context.toLowerCase();
+  if (selected.contains('graduation') || selected.contains('تخرج')) {
+    return 'Graduation outfit only. No jewellery, mafraq, necklaces, bangles, rings, traditional headwear or embroidery. Preserve only graduation items present in the clothing reference.';
+  }
+  if (['omani', 'dhofari', 'mukhawar', 'عماني', 'ظفاري', 'مخور']
+      .any(selected.contains)) {
+    return regionalTryOnAccessories;
+  }
+  return 'Do not add jewellery or traditional accessories to ordinary, formal, casual or graduation clothing. Only if the clothing reference clearly shows an Omani, Dhofari or mukhawar traditional outfit may matching regional jewellery and sheila be added. If uncertain, add no accessories. Never add embroidery or change the garment category.';
+}
+
 const regionalTryOnAccessories =
-    'For female Omani, Dhofari or mukhawar references only, add gold mafraq at the forehead, necklace, banajri bangles and rings without hiding embroidery. '
-    'Include a sheila over head and shoulders, face visible. '
-    'Omani three-piece: embroidered lihaf matching sirwal colour, with reference border and motifs. '
-    'Dhofari: $dhofariConstruction Coordinated bordered sheila; hide the fitting trousers completely. '
-    'Mukhawar: $mukhawarConstruction Sheila matches the fabric colours. '
-    'Preserve each regional construction and reference drape. Photorealistic fabric and proportions.';
+    'Only with the selected traditional Omani, Dhofari or mukhawar outfit, add matching mafraq, necklace, banajri and rings, and a coordinated sheila without hiding embroidery. '
+    'Preserve ONLY the construction of the selected reference, never combine regional outfits. For the female Omani three-piece outfit the embroidered lihaf matches the sirwal. '
+    'Do not add these accessories to graduation, casual, western or ordinary formal clothing. Photorealistic fabric and proportions.';

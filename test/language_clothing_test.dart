@@ -8,6 +8,17 @@ import 'package:fitvisions/services/avatar_prompt.dart';
 import 'package:fitvisions/screens/welcome_screen.dart';
 
 void main() {
+  test('Saved labels and bilingual notifications follow selected language', () {
+    addTearDown(() => AppLanguage.locale.value = const Locale('en'));
+    AppLanguage.locale.value = const Locale('ar');
+    expect(tr('Traditional Omani clothes'), 'الزي العماني التقليدي');
+    expect(tr('Generated Design Clothes: Traditional Omani clothes'),
+        isNot(contains('Traditional Omani clothes')));
+    expect(tr('تم إنشاء التصميم\n\nDesign created'), 'تم إنشاء التصميم');
+    AppLanguage.locale.value = const Locale('en');
+    expect(tr('Traditional Omani clothes'), 'Traditional Omani clothes');
+    expect(tr('تم إنشاء التصميم\n\nDesign created'), 'Design created');
+  });
   test(
       'Male and female catalogues reject mismatches, accept unisex, reject unknown',
       () {

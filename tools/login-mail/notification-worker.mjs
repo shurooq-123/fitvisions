@@ -66,6 +66,14 @@ export async function saveNotice(id,uid,message,kind,token,push=true) {
   return false;
  }
 }
+export function notificationLanguage(text, language) {
+ const value=String(text??'');
+ for (const separator of [' | ', '\n\n']) {
+  const parts=value.split(separator);
+  if(parts.length===2 && /[\u0600-\u06ff]/.test(parts[0])) return language==='ar'?parts[0]:parts[1];
+ }
+ return value;
+}
 export async function deliverPush(doc,token) {
  const data=decode(doc.fields);const uid=data.uid;const id=doc.name.split('/').at(-1);
  if(!uid || !data.pushPending)return {sent:0};
@@ -74,13 +82,13 @@ export async function deliverPush(doc,token) {
  const devices=await listDocuments(`users/${encodeURIComponent(uid)}/devices`,token);
  let sent=0,failed=0,accepted=0;
  for(const device of devices) {
-  const deviceToken=decode(device.fields).token;if(!deviceToken)continue;
+  const deviceData=decode(device.fields);const deviceToken=deviceData.token;if(!deviceToken)continue;
   const receipt='device_'+createHash('sha256').update(deviceToken).digest('hex').slice(0,24);
   if(data[receipt]===true){accepted++;continue;}
   const response=await fetch(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`,{
    method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},signal:AbortSignal.timeout(15000),
    body:JSON.stringify({message:{token:deviceToken,
-    notification:{title:data.title,body:data.body},
+    notification:{title:notificationLanguage(data.title,deviceData.language),body:notificationLanguage(data.body,deviceData.language)},
     data:{uid,notificationId:id},
     android:{priority:'HIGH',notification:{tag:id,sound:'default'}},apns:{payload:{aps:{sound:'default'}}}}})});
   if(response.ok){sent++;accepted++;await patch(`notifications/${id}`,token,{[receipt]:true});}
