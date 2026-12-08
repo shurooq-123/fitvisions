@@ -5,4 +5,4 @@ String designMannequinInstructions(bool male) =>
     '${male ? 'Use a male-proportioned mannequin with a smooth head.' : 'Use a female-proportioned mannequin; neat natural-looking hair is allowed, tucked under headwear when present.'} '
     'Use consistent standard adult display proportions and a fixed neutral pose, independent of user body measurements. '
     'Show no measurement labels. This is a product mannequin, not a real person. '
-    'Wear selected headwear naturally on the head. Keep the whole head, garment hem and feet in frame.';
+    'Wear selected headwear naturally and snugly ON the mannequin head, never detached, on the floor, beside the body, floating or on a separate stand. Keep the whole head, garment hem and feet in frame.';

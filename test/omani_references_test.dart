@@ -5,6 +5,18 @@ import 'package:fitvisions/services/omani_outfit.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Low kumma stays on head and tassel follows dishdasha, not cap', () {
+    final prompt = omaniProductInstructions(true, {
+      'Headwear': 'Kumma',
+      'Kumma colour': 'Red',
+      'Favourite colour': 'White',
+    });
+    expect(prompt, contains('SHORT, LOW-PROFILE'));
+    expect(prompt, contains('ON ITS HEAD'));
+    expect(prompt,
+        contains('Dishdasha fabric AND the entire tassel are both White'));
+    expect(prompt, contains('Red for the kumma EMBROIDERY THREAD ONLY'));
+  });
   test('Mussar reference is selected without a bisht and never sends a kumma',
       () {
     final paths = omaniReferencePaths(true, {
@@ -20,6 +32,9 @@ void main() {
       'Kumma colour': 'Red',
     });
     expect(prompt, contains('NO paisley'));
+    expect(prompt, contains('pleats (kasfat)'));
+    expect(prompt, contains('angled folds (maylat)'));
+    expect(prompt, contains('equally for plain and patterned fabric'));
     expect(prompt, isNot(contains('Red')));
     expect(omaniReferencePaths(true, {'Headwear': 'Kumma'}),
         ['images/omani_kumma_worn_user.png']);
