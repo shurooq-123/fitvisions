@@ -11,7 +11,11 @@ export const messages = {
   'password-changed': ['تغيير كلمة المرور | Password changed', 'تم تغيير كلمة المرور لحسابك في FitVisions بنجاح.', 'Your FitVisions account password has been changed successfully.'],
 };
 export function validateGeneration(data) {
-  if (typeof data.prompt !== 'string' || !data.prompt.trim() || data.prompt.length > 6000 || !Array.isArray(data.images) || data.images.length > 4) throw new Failure(400, 'Invalid design request.');
+  if (!data || typeof data.prompt !== 'string' || !data.prompt.trim()) throw new Failure(400, 'Design instructions are missing. Please select your outfit again.');
+  // Regional construction, mannequin instructions and edit constraints are
+  // composed by the app. Keep them intact instead of rejecting valid designs.
+  if (data.prompt.length > 24000) throw new Failure(400, 'Design instructions are too long. Please shorten the requested changes.');
+  if (!Array.isArray(data.images) || data.images.length > 4) throw new Failure(400, 'A design supports up to four reference images.');
   if (!['flux-2-klein-4b', 'flux-2-klein-9b'].includes(data.model ?? 'flux-2-klein-4b')) throw new Failure(400, 'Unsupported model.');
   if (data.seed !== undefined && (!Number.isInteger(data.seed) || data.seed < 0 || data.seed > 2147483647)) throw new Failure(400, 'Invalid seed.');
   for (const image of data.images) validateImage(image);
