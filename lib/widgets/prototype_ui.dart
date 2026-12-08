@@ -1,4 +1,5 @@
-import '../services/avatar_generation_navigation.dart';
+import '../services/workflow_navigation.dart';
+import '../services/route_visibility.dart';
 import 'persistent_navigation_scope.dart';
 import 'fashion_backdrop.dart';
 import '../services/app_language.dart';
@@ -80,17 +81,10 @@ class PrototypeNav extends StatelessWidget {
                     ['/home', '/profile', '/history', '/helpSupport'][i];
                 final navigator =
                     navigatorKey?.currentState ?? Navigator.of(context);
-                if (ModalRoute.of(context)?.settings.name != route) {
-                  if (AvatarGenerationNavigation.route != null) {
-                    navigator.pushNamedAndRemoveUntil(
-                        route, AvatarGenerationNavigation.keep);
-                  } else if (route == '/home') {
-                    navigator.pushNamedAndRemoveUntil(route, (r) => false);
-                  } else {
-                    navigator.pushNamedAndRemoveUntil(
-                        route, (r) => r.settings.name == '/home');
-                  }
-                }
+                final observed = RouteVisibility.activePage;
+                final current = observed?.navigator == navigator
+                    ? observed : ModalRoute.of(context);
+                WorkflowNavigation.select(navigator, current, route);
               },
               items: [
                   BottomNavigationBarItem(

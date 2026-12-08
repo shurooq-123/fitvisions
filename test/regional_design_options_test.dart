@@ -6,6 +6,34 @@ import 'package:fitvisions/services/omani_outfit.dart';
 import 'package:fitvisions/services/graduation_design.dart';
 
 void main() {
+  testWidgets('Headwear colours follow selection and hidden mussar colour is cleared', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: CreateClothesScreen()));
+    Future<void> select(String key, String value) async {
+      final field = find.byKey(ValueKey(key));
+      await tester.ensureVisible(field);
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(value).last);
+      await tester.pumpAndSettle();
+    }
+    await select('Gender / clothing style', 'Male');
+    await select('Occasion', 'Eid');
+    await select('Outfit type', traditionalOmaniClothes);
+    await select('Headwear', 'Kumma with Mussar');
+    await select('Kumma colour', 'White');
+    await select('Mussar colour', 'Red');
+    final dynamic state = tester.state(find.byType(CreateClothesScreen));
+    var prompt = omaniProductInstructions(true, Map<String, String>.from(state.designDetails));
+    expect(prompt, contains('White as the kumma base colour'));
+    expect(prompt, contains('Red as the mussar base colour'));
+    expect(prompt, contains('mannequin with a complete head'));
+    expect(prompt, contains('independent of user body measurements'));
+    await select('Headwear', 'Kumma');
+    expect(find.byKey(const ValueKey('Mussar colour')), findsNothing);
+    expect(state.answers['Mussar colour'], isNull);
+    prompt = omaniProductInstructions(true, Map<String, String>.from(state.designDetails));
+    expect(prompt, isNot(contains('Red as the mussar')));
+  });
   testWidgets(
       'Omani and Dhofari details are automatic and switching clears graduation extras',
       (tester) async {

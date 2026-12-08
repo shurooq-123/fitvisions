@@ -1,9 +1,28 @@
 import 'dart:ui' as ui;
+import 'package:fitvisions/services/avatar_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fitvisions/services/omani_outfit.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Personal face reference has the correct index with and without clothes', () {
+    for (final clothing in [true, false]) {
+      final prompt = cloudMeasuredAvatarPrompt(
+        {'Height': '170', 'Chest': '90', 'Waist': '75', 'Hips': '100'},
+        garment: null, hasClothing: clothing, hasPortrait: true,
+      );
+      expect(prompt, contains('Reference image ${clothing ? 2 : 1} is the original personal face photo'));
+      expect(prompt, isNot(contains('smooth, blank face')));
+    }
+  });
+  test('Regional avatar prompt fits the bridge input budget', () {
+    final prompt = cloudMeasuredAvatarPrompt(
+      {'Height': '170', 'Chest': '140', 'Waist': '122', 'Hips': '146', 'Shoulders': '56.5'},
+      garment: null, hasClothing: true, hasPortrait: true, gender: AvatarGender.female,
+    );
+    // Reserve 1000 characters for the service background and lighting suffix.
+    expect(prompt.length + regionalTryOnAccessories.length + 1000, lessThan(6000));
+  });
   test('Ten distinct male references load as individual garment crops',
       () async {
     expect(omaniMaleReferences.length, 10);
@@ -42,7 +61,7 @@ void main() {
   test('Product instructions separate clothing from avatar jewellery', () {
     for (final type in femaleRegionalOutfits) {
       final prompt = omaniProductInstructions(false, {'Outfit type': type});
-      expect(prompt, contains('headless mannequin'));
+      expect(prompt, contains('mannequin with a complete head'));
       expect(prompt, contains('No jewellery'));
       expect(prompt, contains('Photorealistic'));
     }
@@ -56,6 +75,25 @@ void main() {
     expect(prompt, contains('Both sirwal and lihaf must be Emerald'));
     expect(prompt, contains('independently of the dishdasha colour'));
     expect(prompt, contains('embroidered, never plain'));
+  });
+  test('Dhofari uses a full-length reference even for its default colour', () {
+    for (final colour in ['Emerald', 'No preference', 'Pink']) {
+      final ref = selectOmaniFemaleReference({
+        'Outfit type': dhofariClothes, 'Favourite colour': colour,
+      });
+      expect(ref.id, 'dhofari-2');
+    }
+    final prompt = omaniProductInstructions(false, {'Outfit type': dhofariClothes});
+    expect(prompt, contains('NO visible trousers'));
+    expect(prompt, contains('front hem reaches the ankles'));
+    expect(prompt, contains('edge sits at the ankle bones'));
+    expect(prompt, contains('Cover the knees, shins and calves completely'));
+    expect(prompt, isNot(contains('shorter front')));
+    expect(prompt, contains('entire lower hem and train edge'));
+    expect(prompt, contains('long attached velvet train'));
+    final mukhawar = omaniProductInstructions(false, {'Outfit type': mukhawarClothes});
+    expect(mukhawar, contains('no Dhofari rear train'));
+    expect(mukhawar, contains('NO visible sirwal'));
   });
   test('Fabric and embroidery select appropriate reference', () {
     final ref = selectOmaniMaleReference({

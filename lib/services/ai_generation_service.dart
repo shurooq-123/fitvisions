@@ -1,4 +1,3 @@
-import 'transparent_background.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -44,19 +43,21 @@ class AiGenerationService {
     }
     final data = await _post('/generate', {
       'prompt':
-          '$prompt Background requirement: use a completely flat pale sage-grey backdrop, RGB 206 209 198, hex CED1C6, for subsequent background removal. Keep the entire subject inside the image with clear empty margins on all four sides. The backdrop must be uniform, without texture, shadows, coloured clouds or checkerboard patterns. No white background, white border, studio wall, floor line or gradient. Preserve the subject and clothing colours; change only the surrounding background.',
+          '$prompt Background requirement: use a completely flat pale blush pink backdrop matching the FitVisions app, RGB 250 240 243, hex FAF0F3. Render this as the final solid background, not a transparency mask. Keep the entire subject inside the image with clear empty margins on all four sides. The backdrop must be uniform, without texture, shadows, coloured clouds or checkerboard patterns. No white background, white border, studio wall, floor line or gradient. Use soft diffuse neutral lighting, balanced exposure and clear textile detail. No bloom, glare, blown highlights, colour cast or luminous halo. Preserve the subject and clothing colours; change only the surrounding background.',
       'images': refs,
       if (seed != null) 'seed': seed,
     });
-    return removeStudioMatte(base64Decode((data['image'] as String)
-        .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), '')));
+    // Do not colour-key generated images: light fabrics and skin can match
+    // the backdrop and would be erased together with it. Preserve source pixels.
+    return base64Decode((data['image'] as String)
+        .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), ''));
   }
 
   static Future<Uint8List> generateCandidate(
       String prompt, List<String> references, String model) async {
     final data = await _post('/generate', {
       'prompt':
-          '$prompt Background requirement: use a completely flat pale sage-grey backdrop, RGB 206 209 198, hex CED1C6, for subsequent background removal. Keep the entire subject inside the image with clear empty margins on all four sides. The backdrop must be uniform, without texture, shadows, coloured clouds or checkerboard patterns. No white background, white border, studio wall, floor line or gradient. Preserve the subject and clothing colours; change only the surrounding background.',
+          '$prompt Background requirement: use a completely flat pale blush pink backdrop matching the FitVisions app, RGB 250 240 243, hex FAF0F3. Render this as the final solid background, not a transparency mask. Keep the entire subject inside the image with clear empty margins on all four sides. The backdrop must be uniform, without texture, shadows, coloured clouds or checkerboard patterns. No white background, white border, studio wall, floor line or gradient. Use soft diffuse neutral lighting, balanced exposure and clear textile detail. No bloom, glare, blown highlights, colour cast or luminous halo. Preserve the subject and clothing colours; change only the surrounding background.',
       'images': references,
       'model': model,
       'seed': 42
@@ -65,8 +66,10 @@ class AiGenerationService {
       throw Exception(
           'Restart the AI bridge to enable verified model comparisons.');
     }
-    return removeStudioMatte(base64Decode((data['image'] as String)
-        .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), '')));
+    // Do not colour-key generated images: light fabrics and skin can match
+    // the backdrop and would be erased together with it. Preserve source pixels.
+    return base64Decode((data['image'] as String)
+        .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), ''));
   }
 
   static Future<String> assistance(

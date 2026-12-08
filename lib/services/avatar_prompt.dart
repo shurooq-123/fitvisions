@@ -1,4 +1,5 @@
 import 'measurement_avatar.dart';
+import 'omani_outfit.dart' show dhofariConstruction, mukhawarConstruction;
 
 import 'avatar_gender.dart';
 export 'avatar_gender.dart';
@@ -25,7 +26,7 @@ String cloudAvatarAnglePrompt(AvatarViewAngle angle,
     'Show the same full-body avatar in reference image 0 ${angle.direction}. '
     'Change only the camera viewpoint. Preserve the head, body size, abdomen, '
     'shoulder width, proportions, outfit cut, sleeves, hem, color and fabric. '
-    'Keep both feet and the entire head visible against the same flat pale sage-grey background (#CED1C6). '
+    'Keep both feet and the entire head visible against the same flat blush pink background (#FAF0F3). '
     '${angle == AvatarViewAngle.back ? 'Show the back of the head and outfit; the face and front neckline must be out of view. ' : ''}'
     '${hasPortrait ? 'Preserve the avatar’s facial features wherever visible from this angle.' : _blankAvatarFace} '
     'One avatar, no labels and no extra objects.';
@@ -33,7 +34,7 @@ String cloudAvatarAnglePrompt(AvatarViewAngle angle,
 String avatarPrompt(Map<String, String> measurements,
         {bool clothing = false, bool person = false}) =>
     'A polished 3D-rendered full-body adult fashion avatar, a stylized digital character with smooth CGI materials and studio lighting, NOT a photograph of a real person. '
-    'Standing head to feet, flat pale sage-grey background (#CED1C6), fully clothed in a modest outfit. '
+    'Standing head to feet, flat blush pink background (#FAF0F3), fully clothed in a modest outfit. '
     'Approximate body proportions: ${measurements.entries.map((e) => '${e.key} ${e.value} ${e.key == 'Weight' ? 'kg' : 'cm'}').join(', ')}. '
     'Use these numbers as visual guidance, do not display numbers or text. '
     '${clothing ? 'Dress the avatar in the garment from reference image 0, keeping its design and colours.' : 'Use a simple neutral outfit.'} '
@@ -110,13 +111,13 @@ String cloudMeasuredAvatarPrompt(
         '$build The large body proportions must be immediately visible when the measurements call for them. '
         'Show the natural abdomen shape and waist width in a straight front pose, '
         'with both arms relaxed away from the sides. Wear a plain fitted charcoal T-shirt and trousers. '
-        'Head to toe, flat pale sage-grey background (#CED1C6), no text. Entered measurements: height $height cm, '
+        'Head to toe, flat blush pink background (#FAF0F3), no text. Entered measurements: height $height cm, '
         'chest circumference $chest cm, waist and abdomen circumference $waist cm, '
         'hip circumference $hips cm, '
         '${shoulder == null ? 'shoulder width proportional to the chest' : 'shoulder width across the back $shoulder cm'}. '
         '${size == null ? '' : 'Chart size $size. The measurements take priority. '}'
         'Preserve the measured proportions. No slimming, cinched waist, shaping garments, or stylization. '
-        '${hasPortrait ? 'Reference image 0 is the face only. Preserve its recognizable facial features and skin tone. Ignore its clothing, pose and body shape.' : syntheticIdentity}';
+        '${hasPortrait ? 'Reference image 0 is the face only. Preserve the same person: face shape, eyes, eyebrows, nose, lips, skin tone and distinctive facial features. Do not substitute a generic face or beautify it into another identity. Ignore its clothing, pose and body shape.' : syntheticIdentity}';
   }
   final garmentReplacement = hasClothing && garment == null
       ? 'VIRTUAL TRY-ON. Image 0 supplies the person and exact body shape only. '
@@ -137,7 +138,7 @@ String cloudMeasuredAvatarPrompt(
       'Retain the complete outfit and both feet in frame. '
       'Return one realistic full-body adult fashion avatar wearing the outfit, '
       'seen from head to toe straight from the front, arms relaxed '
-      'and away from the waist. Flat pale sage-grey background (#CED1C6), consistent lighting and no text. '
+      'and away from the waist. Flat blush pink background (#FAF0F3), consistent lighting and no text. '
       'Fit the body to these input measurements in centimeters. '
       'Height $height cm. Chest circumference $chest cm. '
       'Waist and abdomen circumference $waist cm. Hip circumference $hips cm. '
@@ -149,9 +150,14 @@ String cloudMeasuredAvatarPrompt(
       'Do not slim the body, pull in the abdomen, narrow the shoulders, or hide the torso in a baggy garment. '
       '$outfit '
       '${hasClothing ? 'Reference image 1 is the outfit only. Preserve its color, pattern, neckline, sleeves, and hem. Ignore any person or body in that reference.' : 'Use a simple neutral outfit.'} '
-      '${hasPortrait ? 'Preserve the facial features already present on reference image 0.' : _blankAvatarFace} '
+      '${hasPortrait ? 'Reference image ${hasClothing ? 2 : 1} is the original personal face photo. Preserve that same identity, face shape, eyes, eyebrows, nose, lips and skin tone on the avatar. Use it for facial identity only; keep the measured body from image 0. Do not replace the face with a generic model or the clothing-reference person.' : _blankAvatarFace} '
       '${changes.isEmpty ? '' : 'Requested garment changes: $changes.'}';
 }
 
 const regionalTryOnAccessories =
-    'Only if the garment reference clearly depicts a women Omani three-piece outfit, Dhofari dress or mukhawar, automatically style the fitting with traditional gold mafraq along the centre hair parting and forehead, a gold necklace, wrist banajri bangles and rings. Keep the scarf and all garment construction intact. For other outfits do not add these accessories. Photorealistic fabric, natural lighting and realistic proportions, no cartoon styling. Accessories must not replace or obscure the embroidery.';
+    'For female Omani, Dhofari or mukhawar references only, add gold mafraq at the forehead, necklace, banajri bangles and rings without hiding embroidery. '
+    'Include a sheila over head and shoulders, face visible. '
+    'Omani three-piece: embroidered lihaf matching sirwal colour, with reference border and motifs. '
+    'Dhofari: $dhofariConstruction Coordinated bordered sheila; hide the fitting trousers completely. '
+    'Mukhawar: $mukhawarConstruction Sheila matches the fabric colours. '
+    'Preserve each regional construction and reference drape. Photorealistic fabric and proportions.';

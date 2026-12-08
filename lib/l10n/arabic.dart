@@ -505,6 +505,8 @@ const arabic = <String, String>{
   "Sports top": "قميص رياضي",
   "Headwear": "غطاء الرأس",
   "Kumma": "كمة",
+  "Kumma colour": "لون الكُمّة",
+  "Mussar colour": "لون المِصر",
   "Kumma with Mussar": "كمة مع مصر",
   "Bisht (optional)": "بشت (اختياري)",
   "Add bisht": "إضافة بشت",
