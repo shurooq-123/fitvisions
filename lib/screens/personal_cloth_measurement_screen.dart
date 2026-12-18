@@ -1,3 +1,4 @@
+import '../services/account_archive.dart';
 import '../services/avatar_generation_navigation.dart';
 import '../services/ai_generation_service.dart';
 import 'photo_editor_screen.dart';
@@ -70,11 +71,16 @@ class _PersonalClothMeasurementScreenState
       if (source == null) return;
       final image = await ImagePicker().pickImage(
           source: source,
-          preferredCameraDevice: kind == 'personal' ? CameraDevice.front : CameraDevice.rear,
-          maxWidth: 2048, maxHeight: 2048, imageQuality: 90);
+          preferredCameraDevice:
+              kind == 'personal' ? CameraDevice.front : CameraDevice.rear,
+          requestFullMetadata: false);
       if (image == null || !mounted) return;
       final edited = await editPhoto(context, image.path);
       if (edited == null || !mounted) return;
+      if (await File(edited).length() > AccountArchive.maxBytes) {
+        if (mounted) showMessage('Choose a photo up to 8.4 MB.');
+        return;
+      }
       if (kind == 'personal' &&
           !await AiGenerationService.validFacePhoto(
               await File(edited).readAsBytes())) {
@@ -85,10 +91,10 @@ class _PersonalClothMeasurementScreenState
       if (!mounted) return;
       setState(() {
         if (kind == 'cloth') {
-          clothImage = File(path.startsWith('gs://') ? edited : path);
+          clothImage = File(edited);
           savedClothPath = path;
         } else {
-          personalImage = File(path.startsWith('gs://') ? edited : path);
+          personalImage = File(edited);
           savedPersonalPath = path;
         }
       });
@@ -227,6 +233,10 @@ class _PersonalClothMeasurementScreenState
                   ),
                 ),
               ),
+              const AppText(
+                  'Selected photos are saved privately in Firebase. Maximum 8.4 MB per photo.',
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 10),
               photoBox('Clothing image', clothImage, pickClothImage),
               const SizedBox(height: 10),
               photoBox('Personal photo (optional)', personalImage,

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'recent_records.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/arabic.dart';
@@ -15,6 +17,8 @@ class AppLanguage {
     locale.value = Locale(code);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('fitvisions.language', code);
+    unawaited(RecentRecords.savePreferences(prefs)
+        .catchError((Object e) => debugPrint('Preference sync pending')));
   }
 
   static void watch(BuildContext context) {

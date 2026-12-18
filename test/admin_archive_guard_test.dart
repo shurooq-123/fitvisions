@@ -14,6 +14,7 @@ void main() {
     when(() => db.collection('users')).thenReturn(users);
     when(() => db.collection('payments')).thenReturn(payments);
     when(() => users.snapshots()).thenAnswer((_) => Stream.value(records([{'firstName':'Test','lastName':'User','email':'test@example.com','role':'user'}])));
+    when(() => payments.snapshots()).thenAnswer((_) => Stream.value(records([])));
     when(() => payments.where('uid', isEqualTo:'sample-0')).thenReturn(query);
     when(() => query.get()).thenAnswer((_) async => records([{'uid':'sample-0','createdAt':Timestamp.fromDate(DateTime.now().subtract(const Duration(days:1))),'durationMonths':1,'status':'paid','amount':3}]));
     await tester.pumpWidget(MaterialApp(home:AdminUsersScreen(firestore:db)));

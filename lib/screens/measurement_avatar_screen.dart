@@ -53,15 +53,20 @@ class _MeasurementAvatarScreenState extends State<MeasurementAvatarScreen> {
     try {
       final bytes = await renderMeasurementAvatar(model, angle: angle);
       await AppDataService.saveGeneration(
-          'Measured geometric avatar: ${model.measured}', bytes, 'avatar');
-      await AppDataService.saveOrUpdateMeasurements(measurements: {
-        'measurementType': 'bodyOnly',
-        'height': values['Height'],
-        'chest': values['Chest'],
-        'waist': values['Waist'],
-        'hip': values['Hips'],
-        'weight': values['Weight']
-      });
+          'Measured geometric avatar: ${model.measured}', bytes, 'avatar',
+          editData: {
+            'measurements': Map.of(values)
+          },
+          profileMeasurements: {
+            'measurementType': 'bodyOnly',
+            'height': values['Height'],
+            'chest': values['Chest'],
+            'waist': values['Waist'],
+            'hip': values['Hips'],
+            if (values.containsKey('Shoulders'))
+              'shoulders': values['Shoulders'],
+            if (values.containsKey('Weight')) 'weight': values['Weight']
+          });
       if (!mounted) return;
       Navigator.push(
           context,

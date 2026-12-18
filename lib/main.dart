@@ -104,7 +104,7 @@ class FitVisionsApp extends StatelessWidget {
       routes: <String, WidgetBuilder>{
         '/helpSupport': (context) => const AiAssistanceScreen(),
         '/notifications': (context) => const NotificationsScreen(),
-        '/reports': (context) => const ReportsScreen(),
+        '/reports': (context) => const AccountTheme(child: ReportsScreen()),
         '/': (context) => const WelcomeScreen(),
         '/login': (context) => const LoginScreen(),
         '/register': (context) => const RegisterScreen(),
@@ -126,14 +126,19 @@ class FitVisionsApp extends StatelessWidget {
             const PersonalClothMeasurementScreen(),
         '/feedback': (context) => const FeedbackScreen(),
         '/history': (context) => const HistoryScreen(),
-        '/profile': (context) => const ProfileScreen(),
-        '/adminLogin': (context) => const AdminLoginScreen(),
-        '/adminForgot': (context) => const AdminForgotPasswordScreen(),
-        '/adminDashboard': (context) =>
-            const PopScope(canPop: false, child: AdminDashboardScreen()),
-        '/adminUsers': (context) => const AdminUsersScreen(),
-        '/adminSystem': (context) => const AdminSystemScreen(),
-        '/adminPlans': (context) => const AdminPlansScreen(),
+        '/profile': (context) => const AccountTheme(child: ProfileScreen()),
+        '/adminLogin': (context) =>
+            const AccountTheme(child: AdminLoginScreen()),
+        '/adminForgot': (context) =>
+            const AccountTheme(child: AdminForgotPasswordScreen()),
+        '/adminDashboard': (context) => const AccountTheme(
+            child: PopScope(canPop: false, child: AdminDashboardScreen())),
+        '/adminUsers': (context) =>
+            const AccountTheme(child: AdminUsersScreen()),
+        '/adminSystem': (context) =>
+            const AccountTheme(child: AdminSystemScreen()),
+        '/adminPlans': (context) =>
+            const AccountTheme(child: AdminPlansScreen()),
       },
     );
   }

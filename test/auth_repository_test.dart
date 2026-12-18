@@ -11,6 +11,8 @@ import 'package:mocktail/mocktail.dart';
 
 class MockAuth extends Mock implements FirebaseAuth {}
 
+class MockBatch extends Mock implements WriteBatch {}
+
 class MockFirestore extends Mock implements FirebaseFirestore {}
 
 class MockUser extends Mock implements User {}
@@ -176,9 +178,23 @@ void main() {
     when(() => user.emailVerified).thenReturn(true);
     when(() => snapshot.exists).thenReturn(false);
     when(() => user.updatePassword(any())).thenAnswer((_) async {});
+    final batch=MockBatch(), recent=MockCollection(), entries=MockCollection();
+    final group=MockDocument(), pointer=MockDocument();
+    when(()=>firestore.batch()).thenReturn(batch);
+    when(()=>document.firestore).thenReturn(firestore);
+    when(()=>document.parent).thenReturn(collection);
+    when(()=>collection.id).thenReturn('users');
+    when(()=>document.id).thenReturn('test-uid');
+    when(()=>firestore.collection('recent')).thenReturn(recent);
+    when(()=>recent.doc('users')).thenReturn(group);
+    when(()=>group.collection('entries')).thenReturn(entries);
+    when(()=>entries.doc(any())).thenReturn(pointer);
+    when(()=>batch.commit()).thenAnswer((_)async {});
     await register();
-    final data =
-        verify(() => document.set(captureAny())).captured.single as Map;
+    final index=verify(()=>batch.set(pointer,captureAny<Map<String,dynamic>>())).captured.single as Map;
+    expect(index['record'],same(document));
+    verify(()=>batch.commit()).called(1);
+    final data=verify(()=>batch.set(document,captureAny<Map<String,dynamic>>())).captured.single as Map;
     expect(data['role'], 'user');
     expect(data['uid'], 'test-uid');
     expect(data['email'], 'test@example.com');

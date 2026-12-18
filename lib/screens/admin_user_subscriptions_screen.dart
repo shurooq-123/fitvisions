@@ -1,3 +1,4 @@
+import 'admin_dashboard_screen.dart';
 import '../services/record_order.dart';
 import '../services/app_language.dart';
 import '../constants/app_colors.dart';
@@ -7,7 +8,9 @@ import 'package:flutter/material.dart';
 import '../services/subscription_access.dart';
 
 class AdminUserSubscriptionsScreen extends StatefulWidget {
-  const AdminUserSubscriptionsScreen({super.key, required this.firestore});
+  const AdminUserSubscriptionsScreen(
+      {super.key, required this.firestore, this.archive, this.viewHistory});
+  final void Function(String, String)? archive, viewHistory;
 
   final FirebaseFirestore firestore;
 
@@ -22,7 +25,8 @@ class _AdminUserSubscriptionsScreenState
   static const purple = Color(0xFF914C6A);
   late final users = widget.firestore.collection('users').snapshots();
   late final payments = widget.firestore.collection('payments').snapshots();
-  int? filter;
+  num? filter;
+  String query = '';
 
   @override
   Widget build(BuildContext context) => AppLanguage.observe(
@@ -31,8 +35,9 @@ class _AdminUserSubscriptionsScreenState
             backgroundColor: AppColors.page(context, background),
             appBar: AppBar(
               backgroundColor: AppColors.page(context, background),
-              title: const AppText('Total Users'),
+              title: const AppText('Manage Users'),
             ),
+            bottomNavigationBar: adminBottomNav(context, 1),
             body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
               stream: users,
               builder: (context, userSnapshot) =>
@@ -49,57 +54,69 @@ class _AdminUserSubscriptionsScreenState
                   }
                   final plans = _latestPlans(paymentSnapshot.data!.docs);
                   final visible = userSnapshot.data!.docs
+                      .where((user) =>
+                          "${user.data()['firstName']} ${user.data()['lastName']} ${user.data()['email']}"
+                              .toLowerCase()
+                              .contains(query))
                       .where((user) => user.data()['archived'] != true)
                       .where((user) =>
                           filter == null ||
                           (plans[user.id]?.amount ?? 0) == filter)
                       .toList();
                   visible.sort((a, b) => newestRecordFirst(a.data(), b.data()));
-                  return Column(
-                    children: [
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
-                        child: AppText(
-                            'Latest demo subscription per user · Oman time',
-                            textAlign: TextAlign.center),
-                      ),
-                      Wrap(
-                        spacing: 8,
-                        alignment: WrapAlignment.center,
-                        children: [
-                          for (final (value, label) in const [
-                            (null, 'All users'),
-                            (3, '3 OMR'),
-                            (7, '7 OMR'),
-                            (0, 'No plan'),
-                          ])
-                            ChoiceChip(
-                              label: AppText(label),
-                              selected: filter == value,
-                              selectedColor: AppColors.accent(context, purple)
-                                  .withValues(alpha: 0.18),
-                              backgroundColor: AppColors.panel(
-                                  context, const Color(0xFFFFFAF8)),
-                              onSelected: (_) => setState(() => filter = value),
-                            ),
-                        ],
-                      ),
-                      Expanded(
-                        child: visible.isEmpty
-                            ? const Center(
-                                child: AppText('No users match this filter.'))
-                            : ListView.builder(
-                                padding: const EdgeInsets.all(12),
-                                itemCount: visible.length,
-                                itemBuilder: (context, index) {
-                                  final user = visible[index];
-                                  return _userRow(context, user.data(), user.id,
-                                      plans[user.id]);
-                                },
-                              ),
-                      ),
-                    ],
-                  );
+                  final prices = {3, 7, ...plans.values.map((p) => p.amount)}
+                      .toList()
+                    ..sort();
+                  return ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      itemCount: visible.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index > 0) {
+                          final user = visible[index - 1];
+                          return _userRow(
+                              context, user.data(), user.id, plans[user.id]);
+                        }
+                        return Column(children: [
+                          TextField(
+                              onChanged: (v) => setState(() => query = v
+                                  .trim()
+                                  .toLowerCase()
+                                  .replaceAll(RegExp(r'\s+'), ' ')),
+                              decoration: InputDecoration(
+                                  hintText: tr('Search users'),
+                                  prefixIcon: const Icon(Icons.search))),
+                          const SizedBox(height: 8),
+                          Text('${tr("Total Users")} • ${visible.length}',
+                              style: Theme.of(context).textTheme.titleMedium),
+                          const AppText(
+                              'Latest demo subscription per user · Oman time',
+                              textAlign: TextAlign.center),
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              for (final (value, label) in [
+                                (null, 'All users'),
+                                for (final price in prices)
+                                  (price, '$price OMR'),
+                                (0, 'No plan')
+                              ])
+                                ChoiceChip(
+                                  label: AppText(label),
+                                  selected: filter == value,
+                                  selectedColor:
+                                      AppColors.accent(context, purple)
+                                          .withValues(alpha: 0.18),
+                                  backgroundColor: AppColors.panel(
+                                      context, const Color(0xFFFFFAF8)),
+                                  onSelected: (_) =>
+                                      setState(() => filter = value),
+                                ),
+                            ],
+                          ),
+                          if (visible.isEmpty)
+                            const AppText('No users match this filter.')
+                        ]);
+                      });
                 },
               ),
             ),
@@ -115,7 +132,7 @@ class _AdminUserSubscriptionsScreenState
       if (!const ['pending', 'demo_active', 'paid'].contains(data['status']) ||
           uid is! String ||
           amount is! num ||
-          SubscriptionAccess.months(amount) == 0) {
+          amount <= 0) {
         continue;
       }
       final stamp = data['createdAt'];
@@ -127,12 +144,15 @@ class _AdminUserSubscriptionsScreenState
       }
       final label = data['plan'];
       plans[uid] = _Plan(
-        amount.toInt(),
+        amount == amount.round() ? amount.round() : amount,
+        SubscriptionAccess.planMonths(data),
         label is String && label.trim().isNotEmpty
             ? label
             : amount == 3
                 ? 'Basic Plan'
-                : 'Premium Plan',
+                : amount == 7
+                    ? 'Premium Plan'
+                    : '—',
         date,
         data['email']?.toString() ?? '',
       );
@@ -152,26 +172,68 @@ class _AdminUserSubscriptionsScreenState
         ? 'Date unavailable'
         : '${localizations.formatShortDate(omanTime)} · '
             '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(omanTime), alwaysUse24HourFormat: true)}';
-    final months = plan == null ? 0 : SubscriptionAccess.months(plan.amount);
+    final months = plan?.months ?? 0;
     return Card(
       color: AppColors.panel(context, const Color(0xFFFFFAF8)),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(
+          side: BorderSide(color: Theme.of(context).dividerColor),
+          borderRadius: BorderRadius.circular(22)),
       child: ListTile(
-        leading: Icon(Icons.person_outline,
-            color: AppColors.accent(context, purple)),
-        title: AppText(name.isEmpty ? contact : name),
+        leading: CircleAvatar(
+            radius: 18,
+            backgroundColor:
+                AppColors.accent(context, purple).withValues(alpha: .10),
+            child: Icon(Icons.person_outline,
+                color: AppColors.accent(context, purple))),
+        contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 8, 14, 6),
+        title: Text(name.isEmpty ? contact : name,
+            style: TextStyle(
+                fontSize: 20,
+                height: 1.25,
+                fontWeight: FontWeight.normal,
+                color: AppColors.ink(context))),
         subtitle: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (name.isNotEmpty && email.isNotEmpty) AppText(email),
+            if (name.isNotEmpty && email.isNotEmpty)
+              Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(email,
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.normal,
+                          color: AppColors.muted(context)))),
+            const SizedBox(height: 8),
             if (plan == null)
               const AppText('No subscription')
             else ...[
-              AppText(
-                  '${plan.name} · ${plan.amount} OMR · $months ${months == 1 ? 'month' : 'months'}'),
-              AppText(date),
+              Text(
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.normal,
+                      color: AppColors.accent(context)),
+                  '${plan.name} · ${plan.amount} OMR · $months ${tr(months == 1 ? 'month' : 'months')}'),
+              Padding(
+                  padding: const EdgeInsets.only(top: 3), child: AppText(date)),
             ],
+            Wrap(children: [
+              if (widget.viewHistory != null)
+                IconButton(
+                    tooltip: tr('View user history'),
+                    icon: const Icon(Icons.history),
+                    onPressed: () => widget.viewHistory!(
+                        uid, name.isEmpty ? contact : name)),
+              if (widget.archive != null)
+                IconButton(
+                    tooltip: tr('Archive User'),
+                    icon: const Icon(Icons.archive_outlined),
+                    onPressed: () =>
+                        widget.archive!(uid, name.isEmpty ? contact : name)),
+            ]),
           ],
         ),
       ),
@@ -180,9 +242,10 @@ class _AdminUserSubscriptionsScreenState
 }
 
 class _Plan {
-  const _Plan(this.amount, this.name, this.date, this.email);
+  const _Plan(this.amount, this.months, this.name, this.date, this.email);
 
-  final int amount;
+  final num amount;
+  final int months;
   final String name;
   final DateTime? date;
   final String email;

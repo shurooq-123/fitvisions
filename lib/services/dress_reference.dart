@@ -91,6 +91,28 @@ class DressReference {
   }
 }
 
+DressReference? selectDesignDressReference(Map<String, String> answers) {
+  if (answers['Gender / clothing style'] != 'Female' ||
+      !['Dress', 'Other outfits', 'Bridal gown', 'Graduation dress']
+          .contains(answers['Outfit type'])) return null;
+  final bridal = answers['Outfit type'] == 'Bridal gown';
+  final candidates = rankedDressReferences(answers)
+      .where((r) => bridal ? r.sheet == 'white' : r.sheet != 'white')
+      .toList();
+  return candidates.isEmpty ? null : candidates.first;
+}
+
+String designCategoryInstructions(Map<String, String> answers) {
+  final type = answers['Outfit type'] ?? 'outfit';
+  final female = answers['Gender / clothing style'] == 'Female';
+  final dress = selectDesignDressReference(answers) != null;
+  return 'SELECTED CATEGORY: ${female ? 'Womenswear' : 'Menswear'}, $type. '
+      '${dress ? 'Create ONE contemporary dress with a continuous skirt matching the supplied dress reference and selected neckline, sleeves, silhouette and length. Other outfits in this dress questionnaire means a contemporary dress variant.' : 'Create only the selected contemporary outfit and its specified pieces.'} '
+      'The occasion sets formality, not regional identity. Keep the mannequin head uncovered. '
+      'Do not add a cap, turban, dishdasha, tunic-and-trousers set or traditional costume. '
+      'Use user-selected fabric and colour; the reference guides garment construction, not wearer identity.';
+}
+
 List<DressReference> rankedDressReferences(Map<String, String> answers) {
   if (answers['Gender / clothing style'] != 'Female' ||
       (answers['Age group'] ?? '').startsWith('Child') ||

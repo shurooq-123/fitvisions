@@ -82,7 +82,7 @@ service cloud.firestore {
       allow read: if member() && owner(uid);
       allow create, update: if owner(uid) && newOwner()
         && request.resource.data.keys().hasOnly(['uid','email','clothImagePath','personalImagePath','imageStorage','updatedAt'])
-        && request.resource.data.imageStorage in ['local_only','firebase_storage']
+        && request.resource.data.imageStorage in ['local_only','firebase_storage','firestore']
         && request.resource.data.updatedAt == request.time;
       allow delete: if member() && owner(uid);
     }
@@ -91,13 +91,42 @@ service cloud.firestore {
       allow get: if member() && !exists(/databases/$(database)/documents/history/$(id)) && id.matches(request.auth.uid + "_.*");
       allow read: if ownRecord() || admin();
       allow create: if newOwner()
-        && request.resource.data.keys().hasOnly(['uid','email','title','createdAt','kind','previewBase64','editData'])
+        && request.resource.data.keys().hasOnly(['uid','email','title','createdAt','kind','previewBase64','editData','archiveId','imageRef','partCount'])
         && (!('kind' in request.resource.data) || request.resource.data.kind in ['avatar','clothes'])
         && (!('previewBase64' in request.resource.data) || (text(request.resource.data.previewBase64, 700000) && request.resource.data.kind in ['avatar','clothes']))
         && (!('editData' in request.resource.data) || (request.resource.data.editData is map && request.resource.data.editData.keys().hasOnly(['measurements','gender','prompt','outfitDetails'])))
         && text(request.resource.data.title, 500)
         && request.resource.data.createdAt == request.time;
       allow delete: if ownRecord();
+    }
+
+    match /{group}/{id} {
+      function timeline() {
+        return group in ['measurement_history','generated_avatars','clothing_designs','edit_history'];
+      }
+      allow read: if timeline() && (ownRecord() || admin());
+      allow create: if timeline() && newOwner()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.historyId is string
+        && getAfter(/databases/$(database)/documents/history/$(request.resource.data.historyId)).data.uid == request.auth.uid;
+      allow delete: if timeline() && ownRecord();
+    }
+
+    match /image_storage/{id} {
+      allow read, delete: if ownRecord();
+      allow create: if newOwner() && request.resource.data.createdAt == request.time
+        && request.resource.data.kind in ['avatar','clothes','personal','cloth','recommendation']
+        && request.resource.data.partCount is int && request.resource.data.partCount in [1,2,3,4,5,6,7,8,9,10,11,12]
+        && request.resource.data.byteLength is int && request.resource.data.byteLength > 0
+        && request.resource.data.byteLength <= 8400000;
+      match /parts/{part} {
+        allow read, delete: if member() && get(/databases/$(database)/documents/image_storage/$(id)).data.uid == request.auth.uid;
+        allow create: if member() && part.matches('0[0-9]|1[01]')
+          && request.resource.data.keys().hasOnly(['bytes'])
+          && request.resource.data.bytes is bytes && request.resource.data.bytes.size() <= 700000
+          && getAfter(/databases/$(database)/documents/image_storage/$(id)).data.uid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/image_storage/$(id)).data.createdAt == request.time;
+      }
     }
 
     match /feedback/{id} {
@@ -111,17 +140,79 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // Newest-first pointers for Firebase Console. Source documents remain authoritative.
+    match /recent/{group} { allow read: if admin(); }
+    match /recent/{group}/entries/{key} {
+      allow read: if admin();
+      allow create: if signedIn() && group in ['users','history','payments','subscriptions','feedback','measurements','user_uploads','plans','notifications','preferences']
+        && request.resource.data.keys().hasOnly(['uid','createdAt','sourceId','record'])
+        && request.resource.data.sourceId is string
+        && request.resource.data.sourceId.matches('[^/]+')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.record == /databases/$(database)/documents/$(group)/$(request.resource.data.sourceId)
+        && ((group == 'notifications' && member()
+          && get(request.resource.data.record).data.uid == request.auth.uid
+          && request.resource.data.createdAt == get(request.resource.data.record).data.createdAt
+          && key == string(9999999999999 - request.resource.data.createdAt.toMillis()) + '_' + request.resource.data.sourceId)
+        || (group != 'notifications' && request.resource.data.createdAt == request.time &&
+          ((group == 'plans' && admin() && getAfter(request.resource.data.record).data.updatedAt == request.time) ||
+          (group != 'plans' && getAfter(request.resource.data.record).data.uid == request.auth.uid
+           && (getAfter(request.resource.data.record).data.get('createdAt',null) == request.time
+             || getAfter(request.resource.data.record).data.get('updatedAt',null) == request.time)))));
+      allow delete: if signedIn() && (admin() || (resource.data.uid == request.auth.uid && group == 'history'));
+    }
+    match /preferences/{uid} {
+      allow read: if owner(uid) && member();
+      allow create,update: if owner(uid) && member() && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly(['uid','language','darkMode','updatedAt'])
+        && request.resource.data.language in ['ar','en']
+        && request.resource.data.darkMode is bool && request.resource.data.updatedAt == request.time;
+    }
+    function demoCard(d) {
+      return !('demoCard' in d) || (d.demoCard is map
+        && d.demoCard.keys().hasOnly(['brand','last4'])
+        && d.demoCard.brand in ['Visa','Mastercard','Other']
+        && d.demoCard.last4 is string && d.demoCard.last4.matches('[0-9]{4}'));
+    }
+    // Calendar expiry at the same time in Muscat, clamped to the last day.
+    function endDate(start,months) {
+      let offset = duration.value(4,'h');
+      let local = start + offset;
+      let n = local.month() - 1 + months;
+      let year = local.year() + int(n / 12);
+      let month = n % 12 + 1;
+      let next = month == 12 ? timestamp.date(year+1,1,1) : timestamp.date(year,month+1,1);
+      let last = (next - duration.value(1,'d')).day();
+      let day = local.day() > last ? last : local.day();
+      return timestamp.date(year,month,day) + local.time() - offset;
+    }
+    function validDemoDates(d) {
+      return (!('startsAt' in d) && !('expiresAt' in d)) ||
+        (d.startsAt is timestamp && d.expiresAt is timestamp
+          && d.startsAt <= request.time + duration.value(2,'m')
+          && d.startsAt >= request.time - duration.value(5,'m')
+          && d.expiresAt == endDate(d.startsAt,d.durationMonths));
+    }
     match /subscriptions/{id} {
       allow read: if ownRecord() || admin();
       allow create: if newOwner()
-        && request.resource.data.keys().hasOnly(['uid','email','planId','plan','price','features','durationMonths','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['uid','email','planId','plan','price','features','durationMonths','status','createdAt','currency'])
+        && request.resource.data.get('currency','OMR') == 'OMR'
         && request.resource.data.status == 'selected'
         && request.resource.data.planId is string
         && planMatches(request.resource.data)
         && request.resource.data.durationMonths == get(/databases/$(database)/documents/plans/$(request.resource.data.planId)).data.get('durationMonths', request.resource.data.price == 7 ? 6 : 1)
         && request.resource.data.features == get(/databases/$(database)/documents/plans/$(request.resource.data.planId)).data.features
         && request.resource.data.createdAt == request.time;
-      // Activation must come from a trusted payment backend.
+      // Only copy the matching pending request. No client entitlement or status change.
+      allow update: if ownRecord() && resource.data.status == 'selected'
+        && !('paymentId' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentId','registeredAt','startsAt','expiresAt'])
+        && request.resource.data.paymentId == id && request.resource.data.registeredAt == request.time
+        && getAfter(/databases/$(database)/documents/payments/$(id)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/payments/$(id)).data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/payments/$(id)).data.startsAt == request.resource.data.startsAt
+        && getAfter(/databases/$(database)/documents/payments/$(id)).data.expiresAt == request.resource.data.expiresAt;
     }
 
     match /payments/{id} {
@@ -129,7 +220,13 @@ service cloud.firestore {
       allow get: if member()
         && get(/databases/$(database)/documents/subscriptions/$(id)).data.uid == request.auth.uid;
       allow create: if newOwner()
-        && request.resource.data.keys().hasOnly(['uid','email','subscriptionId','planId','plan','amount','features','durationMonths','status','createdAt'])
+        && request.resource.data.keys().hasOnly(['uid','email','subscriptionId','planId','plan','amount','features','durationMonths','status','createdAt','currency','demoCard','startsAt','expiresAt','method'])
+        && request.resource.data.get('currency','OMR') == 'OMR'
+        && request.resource.data.get('method','demo_card') == 'demo_card'
+        && demoCard(request.resource.data) && validDemoDates(request.resource.data)
+        && (!('method' in request.resource.data) ||
+          (request.resource.data.keys().hasAll(['startsAt','expiresAt','demoCard','currency'])
+          && getAfter(/databases/$(database)/documents/subscriptions/$(id)).data.paymentId == id))
         && request.resource.data.status == 'pending'
         && request.resource.data.subscriptionId == id
         && request.resource.data.durationMonths == get(/databases/$(database)/documents/subscriptions/$(id)).data.durationMonths
@@ -140,7 +237,7 @@ service cloud.firestore {
         && request.resource.data.plan == get(/databases/$(database)/documents/subscriptions/$(request.resource.data.subscriptionId)).data.plan
         && request.resource.data.amount == get(/databases/$(database)/documents/subscriptions/$(request.resource.data.subscriptionId)).data.price
         && request.resource.data.createdAt == request.time;
-      // Clients cannot mark a payment as paid or write card information.
+      // Clients cannot mark a payment as paid or write raw card information.
     }
 
     match /users/{uid}/devices/{token} {

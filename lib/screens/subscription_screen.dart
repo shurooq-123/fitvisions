@@ -22,7 +22,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   String selectedPlanId = '';
   bool saving = false;
   bool activated = false;
-  bool renewalRequested = false;
+
   late final plansStream = (widget.firestore ?? FirebaseFirestore.instance)
       .collection('plans')
       .orderBy('price', descending: true)
@@ -40,8 +40,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     }
     setState(() => saving = true);
     try {
-      if (!renewalRequested &&
-          widget.savePlan == null &&
+      if (widget.savePlan == null &&
           await AppDataService.hasActiveSubscription()) {
         if (!mounted) return;
         final returnToDesign = checkoutArguments?['returnToDesign'] == true;
@@ -89,11 +88,15 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           title: 'Subscription',
           child: Column(children: [
             if (widget.firestore == null) const SubscriptionSummary(),
-            TextButton(
-                onPressed: () => setState(() => renewalRequested = true),
-                child: AppText(renewalRequested
-                    ? 'Choose a plan to renew'
-                    : 'Renew subscription')),
+            if (widget.firestore == null)
+              StreamBuilder<Map<String, dynamic>?>(
+                  stream: AppDataService.subscriptionStream(),
+                  builder: (_, snapshot) =>
+                      snapshot.connectionState == ConnectionState.active &&
+                              !snapshot.hasError &&
+                              snapshot.data == null
+                          ? const AppText('Choose a plan to renew')
+                          : const SizedBox.shrink()),
             const SizedBox(height: 18),
             if (activated && checkoutArguments?['returnToDesign'] == true)
               PrototypeButton('Continue',

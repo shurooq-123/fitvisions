@@ -99,7 +99,22 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
               child: Column(
                 children: [
-                  const CustomBackButton(),
+                  Row(children: [
+                    const CustomBackButton(),
+                    const Spacer(),
+                    Flexible(
+                        child: TextButton(
+                            onPressed: () => AppLanguage.set(
+                                AppLanguage.locale.value.languageCode == 'ar'
+                                    ? 'en'
+                                    : 'ar'),
+                            child: Text(
+                                AppLanguage.locale.value.languageCode == 'ar'
+                                    ? 'English'
+                                    : 'العربية',
+                                style: TextStyle(
+                                    color: AppColors.ink(context, brown))))),
+                  ]),
                   Image.asset(
                     'images/fv.png',
                     width: 190,

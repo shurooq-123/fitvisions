@@ -29,7 +29,8 @@ class NotificationService {
     _banner = null;
   }
 
-  static void showBanner(String message) {
+  static void showBanner(String message,
+      {String? notificationId, VoidCallback? onTap}) {
     final overlay = navigator.currentState?.overlay;
     if (overlay == null) return;
     dismissBanner();
@@ -52,8 +53,13 @@ class NotificationService {
                           child: InkWell(
                               onTap: () {
                                 dismissBanner();
-                                navigator.currentState
-                                    ?.pushNamed('/notifications');
+                                if (onTap != null) {
+                                  onTap();
+                                  return;
+                                }
+                                navigator.currentState?.pushNamed(
+                                    '/notifications',
+                                    arguments: notificationId);
                               },
                               child: Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -100,11 +106,13 @@ class NotificationService {
     });
     FirebaseMessaging.onMessage.listen((message) {
       if (FirebaseAuth.instance.currentUser?.uid != message.data['uid']) return;
-      showBanner(message.notification?.body ?? 'You have a new notification');
+      showBanner(message.notification?.body ?? 'You have a new notification',
+          notificationId: message.data['notificationId'] as String?);
     });
     void open(RemoteMessage message) {
       if (FirebaseAuth.instance.currentUser?.uid == message.data['uid']) {
-        navigator.currentState?.pushNamed('/notifications');
+        navigator.currentState?.pushNamed('/notifications',
+            arguments: message.data['notificationId']);
       }
     }
 

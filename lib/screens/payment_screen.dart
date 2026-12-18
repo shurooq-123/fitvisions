@@ -62,7 +62,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (widget.saveRequest != null) {
         await widget.saveRequest!(subscriptionId);
       } else {
-        await AppDataService.savePayment(subscriptionId: subscriptionId);
+        final digits = number.text;
+        final bin = int.parse(digits.substring(0, 4));
+        final brand = digits.startsWith('4')
+            ? 'Visa'
+            : ((bin >= 5100 && bin <= 5599) || (bin >= 2221 && bin <= 2720))
+                ? 'Mastercard'
+                : 'Other';
+        await AppDataService.savePayment(
+            subscriptionId: subscriptionId,
+            brand: brand,
+            last4: digits.substring(12));
+        number.clear();
+        cvv.clear();
+        holder.clear();
+        expiry.clear();
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -140,7 +154,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       ]))),
           const SizedBox(height: 24),
           const AppText(
-              'No money will be charged. Use test details only. Card details are never saved or sent.',
+              'No money will be charged. Use test details only. We save only the card brand and last four digits.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12)),
           const SizedBox(height: 20),

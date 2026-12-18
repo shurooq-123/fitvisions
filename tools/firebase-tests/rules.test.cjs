@@ -2,7 +2,7 @@ const {before, after, test} = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
 const {initializeTestEnvironment, assertSucceeds, assertFails} = require('@firebase/rules-unit-testing');
-const {doc, setDoc, getDoc, getDocs, collection, query, where, updateDoc, serverTimestamp, writeBatch, deleteDoc} = require('firebase/firestore');
+const {Bytes,doc, setDoc, getDoc, getDocs, collection, query, where, orderBy, updateDoc, serverTimestamp, writeBatch, deleteDoc} = require('firebase/firestore');
 const {ref, uploadBytes, getBytes} = require('firebase/storage');
 let env, alice, bob, admin, guest;
 const profile = (uid, role='user') => ({uid, email:`${uid}@example.com`, firstName:'Test', lastName:'User', phone:'91234567', role, createdAt:serverTimestamp()});
@@ -72,7 +72,10 @@ test('only a verified email can create its own non-admin profile', async () => {
   await assertFails(setDoc(doc(ctx.firestore(),'users','new'),{...profile('new'),requiresEmailVerification:true}));
   await assertFails(setDoc(user,profile('new')));
   await assertFails(setDoc(user,{...profile('new','admin'),requiresEmailVerification:true}));
-  await assertSucceeds(setDoc(user,{...profile('new'),requiresEmailVerification:true}));
+  const registration=writeBatch(db);
+  registration.set(user,{...profile('new'),requiresEmailVerification:true});
+  registration.set(doc(db,'recent/users/entries/new'),{uid:'new',sourceId:'new',record:user,createdAt:serverTimestamp()});
+  await assertSucceeds(registration.commit());
   await assertSucceeds(getDoc(user));
   await assertFails(updateDoc(user,{role:'admin'}));
   await assertFails(updateDoc(user,{requiresEmailVerification:false}));
@@ -174,4 +177,90 @@ test('history editing context is owner-scoped and does not allow foreign fields'
  await assertSucceeds(setDoc(doc(alice.firestore(),'history','alice_editable'),record));
  await assertFails(getDoc(doc(bob.firestore(),'history','alice_editable')));
  await assertFails(setDoc(doc(alice.firestore(),'history','alice_invalid'),{...record,editData:{role:'admin'}}));
+});
+
+test('reviewer sees new edits with measurements and exact feedback, never another member',async()=>{
+ const db=alice.firestore(), staff=admin.firestore();
+ const batch=writeBatch(db);
+ const edit={...identity('alice'),kind:'avatar',title:'Edited avatar',createdAt:serverTimestamp(),editData:{measurements:{Waist:'92'},outfitDetails:{action:'edit',sourceHistoryId:'alice_previous',previousMeasurements:{Waist:'80'}}}};
+ batch.set(doc(db,'history','alice_revision'),edit);
+ batch.set(doc(db,'measurements','alice'),{...identity('alice'),waist:'92',updatedAt:serverTimestamp(),imageStorage:'local_only'},{merge:true});
+ await assertSucceeds(batch.commit());
+ await assertSucceeds(setDoc(doc(db,'history','alice_login'),{...identity('alice'),title:'Signed in',createdAt:serverTimestamp()}));
+ const results=await assertSucceeds(getDocs(query(collection(staff,'history'),orderBy('createdAt','desc'))));
+ const ids=results.docs.map(d=>d.id);
+ if(ids.indexOf('alice_login')<0 || ids.indexOf('alice_revision')<ids.indexOf('alice_login'))throw Error('history order');
+ await assertSucceeds(setDoc(doc(db,'feedback','specific_review'),{...identity('alice'),message:'Test review',rating:4,createdAt:serverTimestamp()}));
+ await assertSucceeds(getDocs(query(collection(staff,'feedback'),orderBy('createdAt','desc'))));
+ await assertSucceeds(getDoc(doc(staff,'feedback','specific_review')));
+ await assertFails(getDoc(doc(bob.firestore(),'feedback','specific_review')));
+});
+
+test('archive atomic owner-only original and linked timelines',async()=>{
+ const db=alice.firestore(), b=writeBatch(db);
+ const base={...identity('alice'),createdAt:serverTimestamp()};
+ b.set(doc(db,'history/archive'),{...base,title:'Avatar',archiveId:'archive',imageRef:'firestore://archive',partCount:2});
+ for(const group of ['generated_avatars','edit_history','measurement_history','clothing_designs'])
+   b.set(doc(db,group,'archive'),{...base,historyId:'archive'});
+ b.set(doc(db,'image_storage/archive'),{...base,kind:'avatar',byteLength:4,partCount:2});
+ const path='image_storage/archive/parts/';
+ for(const part of ['00','01']) b.set(doc(db,path+part),{bytes:Bytes.fromUint8Array(Uint8Array.from([1,2]))});
+ await assertSucceeds(b.commit());
+ await assertSucceeds(getDoc(doc(db,path+'00')));
+ for(const other of [bob,guest,admin])await assertFails(getDoc(doc(other.firestore(),path+'00')));
+ await assertFails(getDoc(doc(bob.firestore(),'edit_history/archive')));
+ await assertFails(setDoc(doc(db,path+'02'),{bytes:Bytes.fromUint8Array(Uint8Array.from([1]))}));
+ await assertFails(setDoc(doc(bob.firestore(),'measurement_history/fake'),{...identity('bob'),createdAt:serverTimestamp(),historyId:'archive'}));
+ const del=writeBatch(db);
+ for(const key of [path+'00',path+'01','image_storage/archive'])del.delete(doc(db,key));
+ await assertSucceeds(del.commit());
+});
+
+test('demo payment dates, masked card, subscription link and chronological reference',async()=>{
+ const db=alice.firestore(), sub=doc(db,'subscriptions/calendar'), pay=doc(db,'payments/calendar');
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'plans/calendar'),{name:'Basic',price:3,duration:'1 Month',durationMonths:1,features:'Updated'}));
+ const base={...identity('alice'),planId:'calendar',plan:'Basic',durationMonths:1,features:'Updated',currency:'OMR',createdAt:serverTimestamp()};
+ await assertSucceeds(setDoc(sub,{...base,price:3,status:'selected'}));
+ const startsAt=new Date(Date.now()-30000),expiresAt=new Date(startsAt.getTime()+4*3600000);
+ const day=expiresAt.getUTCDate();
+ expiresAt.setUTCDate(1);expiresAt.setUTCMonth(expiresAt.getUTCMonth()+1);
+ expiresAt.setUTCDate(Math.min(day,new Date(Date.UTC(expiresAt.getUTCFullYear(),expiresAt.getUTCMonth()+1,0)).getUTCDate()));
+ expiresAt.setTime(expiresAt.getTime()-4*3600000);
+ const demoCard={brand:'Visa',last4:'0042'};
+ const data={...base,amount:3,status:'pending',subscriptionId:'calendar',method:'demo_card',demoCard,startsAt,expiresAt};
+ await assertFails(setDoc(pay,{...data,demoCard:{...demoCard,cvv:'123'}}));
+ await assertFails(setDoc(pay,{...data,demoCard:{...demoCard,last4:'4242424242424242'}}));
+ await assertFails(setDoc(pay,{...data,expiresAt:new Date(+expiresAt+86400000)}));
+ const b=writeBatch(db);
+ b.set(pay,data);
+ b.update(sub,{paymentId:'calendar',registeredAt:serverTimestamp(),startsAt,expiresAt});
+ const ptr=doc(db,'recent/payments/entries/new_payment');
+ b.set(ptr,{uid:'alice',sourceId:pay.id,record:pay,createdAt:serverTimestamp()});
+ await assertSucceeds(b.commit());
+ await assertFails(getDoc(doc(bob.firestore(),ptr.path)));
+ await assertSucceeds(getDoc(doc(admin.firestore(),ptr.path)));
+ await assertFails(updateDoc(pay,{status:'paid'}));
+ await assertFails(updateDoc(sub,{status:'demo_active'}));
+});
+
+test('recent pointers cannot refer to another account or stale activity',async()=>{
+ const db=alice.firestore(),b=writeBatch(db),feedback=doc(db,'feedback/archiveTest');
+ const pointer={uid:'alice',sourceId:feedback.id,record:feedback,createdAt:serverTimestamp()};
+ b.set(feedback,{...identity('alice'),message:'Feedback',rating:5,createdAt:serverTimestamp()});
+ b.set(doc(db,'recent/feedback/entries/a'),pointer);
+ await assertSucceeds(b.commit());
+ await assertFails(setDoc(doc(db,'recent/feedback/entries/b'),pointer));
+ await assertFails(setDoc(doc(db,'recent/feedback/entries/c'),{...pointer,record:doc(db,'users/bob')}));
+ const prefs=doc(db,'preferences/alice');
+ await assertSucceeds(setDoc(prefs,{uid:'alice',language:'ar',darkMode:true,updatedAt:serverTimestamp()}));
+ await assertFails(getDoc(doc(bob.firestore(),prefs.path)));
+});
+
+test('notification pointer uses the original time and owner',async()=>{
+ const db=alice.firestore(),createdAt=new Date();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),'notifications/notice1'),{uid:'alice',createdAt}));
+ const key=(9999999999999-createdAt.getTime())+'_notice1';
+ const data={uid:'alice',record:doc(db,'notifications/notice1'),sourceId:'notice1',createdAt};
+ await assertFails(setDoc(doc(db,'recent/notifications/entries/fake'),data));
+ await assertSucceeds(setDoc(doc(db,'recent/notifications/entries/'+key),data));
 });

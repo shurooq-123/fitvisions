@@ -1,3 +1,4 @@
+import '../constants/app_theme.dart';
 import '../services/app_language.dart';
 import 'reports_screen.dart';
 import '../constants/app_colors.dart';
@@ -46,19 +47,28 @@ class _AdminUserHistoryScreenState extends State<AdminUserHistoryScreen> {
                 title: const AppText('User History'),
                 actions: [
                   IconButton(
-                      tooltip: 'Download and share reports',
+                      tooltip: tr('Download and share reports'),
                       icon: const Icon(Icons.description_outlined),
                       onPressed: () => Navigator.push(
                           context,
-                          MaterialPageRoute(
+                          accountRoute(
                               builder: (_) =>
                                   ReportsScreen(userId: uid, userName: name))))
                 ],
-                bottom: const TabBar(tabs: [
-                  Tab(text: 'History / Try-ons'),
-                  Tab(text: 'Feedback'),
-                  Tab(text: 'Payments')
-                ])),
+                bottom: TabBar(
+                    isScrollable: true,
+                    labelColor: AppColors.accent(context),
+                    unselectedLabelColor: AppColors.muted(context),
+                    indicatorColor: AppColors.accent(context),
+                    labelStyle: const TextStyle(
+                        fontFamily: accountFont,
+                        fontSize: 16,
+                        fontWeight: FontWeight.normal),
+                    tabs: const [
+                      Tab(child: AppText('History / Try-ons')),
+                      Tab(child: AppText('Feedback')),
+                      Tab(child: AppText('Payments'))
+                    ])),
             body: Column(children: [
               Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -75,9 +85,9 @@ class _AdminUserHistoryScreenState extends State<AdminUserHistoryScreen> {
                           setState(() => newestFirst = v ?? true))),
               Padding(
                   padding: const EdgeInsets.all(16),
-                  child: AppText(name,
+                  child: Text(name,
                       style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.bold))),
+                          fontSize: 21, fontWeight: FontWeight.normal))),
               Expanded(
                   child: TabBarView(children: [
                 StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(

@@ -55,7 +55,14 @@ async function patch(path,token,data) {
 }
 export async function saveNotice(id,uid,message,kind,token,push=true) {
  try {
-  await api(`notifications/${id}?currentDocument.exists=false`,token,'PATCH',{fields:{...fields({uid,...message,kind,read:false,pushPending:push}),createdAt:{timestampValue:new Date().toISOString()}}});
+  const createdAt={timestampValue:new Date().toISOString()};
+  const root=base.split('/v1/')[1];
+  const name=root+'/notifications/'+id;
+  const key=(9999999999999-Date.parse(createdAt.timestampValue))+'_'+id;
+  await api(':commit',token,'POST',{writes:[
+    {update:{name,fields:{...fields({uid,...message,kind,read:false,pushPending:push}),createdAt}},currentDocument:{exists:false}},
+    {update:{name:root+'/recent/notifications/entries/'+key,fields:{...fields({uid,sourceId:id}),createdAt,record:{referenceValue:name}}},currentDocument:{exists:false}}
+  ]});
   return true;
  } catch(e) {
   if(e.status!==409 && e.status!==412)throw e;

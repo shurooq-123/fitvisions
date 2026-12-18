@@ -72,6 +72,10 @@ void main() {
   setUpAll(() async {
     final font = FontLoader('TimesNewRoman')..addFont(rootBundle.load('assets/fonts/times.ttf'));
     await font.load();
+    if (Platform.environment['PROTOTYPE_QA_OUTPUT'] != null) {
+      await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    }
+    await (FontLoader('TimesNewRoman')..addFont(rootBundle.load('assets/fonts/timesbd.ttf'))).load();
     await (FontLoader('serif')..addFont(rootBundle.load('assets/fonts/times.ttf'))).load();
   });
   testWidgets('appearance changes the app theme and persists on the device',
@@ -289,7 +293,7 @@ void main() {
                     data: MediaQuery.of(context)
                         .copyWith(textScaler: TextScaler.linear(scale)),
                     child: child!),
-                home: entry.value)));
+                home: entry.key.startsWith('admin-') ? AccountTheme(child: entry.value) : entry.value)));
         await tester.pumpAndSettle();
         await tester.runAsync(() async {
           for (final image in tester.widgetList<Image>(find.byType(Image))) {

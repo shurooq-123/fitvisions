@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/app_language.dart';
 import '../constants/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -26,8 +27,12 @@ class FeedbackMessage extends StatelessWidget {
           Icon(Icons.chat_bubble_outline, color: AppColors.accent(context)),
           const SizedBox(width: 10),
           Expanded(
-              child: AppText('${data['email'] ?? 'User'}',
-                  style: const TextStyle(fontWeight: FontWeight.bold)))
+              child: Text('${data['email'] ?? 'User'}',
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.normal,
+                      color: AppColors.ink(context))))
         ]),
         const SizedBox(height: 10),
         Semantics(
@@ -38,8 +43,23 @@ class FeedbackMessage extends StatelessWidget {
                     (i) => Icon(i < rating ? Icons.star : Icons.star_border,
                         color: Colors.amber, size: 24)))),
         const SizedBox(height: 12),
-        AppText('${data['message'] ?? ''}',
-            style: const TextStyle(fontSize: 15, height: 1.5)),
+        if (data['createdAt'] case Timestamp time)
+          Builder(builder: (context) {
+            final date = time.toDate().toLocal();
+            final loc = MaterialLocalizations.of(context);
+            return Text(
+                '${loc.formatFullDate(date)} • ${loc.formatTimeOfDay(TimeOfDay.fromDateTime(date), alwaysUse24HourFormat: true)}');
+          }),
+        if (data['name'] != null) Text('${data['name']}'),
+        if (data['uid'] != null)
+          SelectableText('ID: ${data['uid']}',
+              textDirection: TextDirection.ltr,
+              style: Theme.of(context).textTheme.bodySmall),
+        if (data['subject'] != null) Text('${data['subject']}'),
+        SelectableText(
+            '${data['message'] ?? data['feedback'] ?? data['comment'] ?? data['details'] ?? tr('No comment')}',
+            style: const TextStyle(
+                fontSize: 16, height: 1.45, fontWeight: FontWeight.normal)),
       ]),
     );
   }

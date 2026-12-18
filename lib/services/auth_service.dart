@@ -1,3 +1,6 @@
+import 'recent_records.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'app_data_service.dart';
 import 'password_policy.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -154,7 +157,22 @@ class AuthService {
     required String email,
     required String password,
   }) async {
-    return _repository.loginAndGetRole(email: email, password: password);
+    final role =
+        await _repository.loginAndGetRole(email: email, password: password);
+    try {
+      await AppDataService.addHistory('Signed in')
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      // A logging outage must not prevent access to an authenticated account.
+      debugPrint('Sign-in activity could not be confirmed.');
+    }
+    try {
+      await RecentRecords.savePreferences(
+          await SharedPreferences.getInstance());
+    } catch (_) {
+      debugPrint('Preference sync pending');
+    }
+    return role;
   }
 
   static Future<void> sendResetLink(String email) =>

@@ -1,3 +1,4 @@
+import {saveNotice} from './notification-worker.mjs';
 import {firebaseAccessToken} from './recovery.mjs';
 const base = 'https://firestore.googleapis.com/v1/projects/fitvisions-33e6d/databases/(default)/documents';
 const busy = new Set();
@@ -42,11 +43,7 @@ export async function deliverEvent(input, claims, token, transport, sender, acce
     const path = `notifications/${eventId}`;
     let notification = await request(path,admin);
     if (notification.status === 404) {
-      const fields = {uid:{stringValue:claims.sub}, title:{stringValue:message.title},
-        body:{stringValue:message.text},kind:{stringValue:kind},read:{booleanValue:false},
-        createdAt:{timestampValue:new Date().toISOString()}};
-      const created = await request(`${path}?currentDocument.exists=false`, admin, 'PATCH', {fields});
-      if (!created.ok && created.status !== 409) throw new Error('Notification persistence failed');
+      await saveNotice(eventId,claims.sub,{title:message.title,body:message.text},kind,admin,false);
       notification = await request(path,admin);
     }
     if (!notification.ok) throw new Error('Notification read failed');

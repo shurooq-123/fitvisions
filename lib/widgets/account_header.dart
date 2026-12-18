@@ -126,6 +126,9 @@ class AccountName extends StatelessWidget {
             child: Text(name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600))),
+                style: const TextStyle(
+                    fontFamily: 'TimesNewRoman',
+                    fontSize: 17,
+                    fontWeight: FontWeight.normal))),
       );
 }

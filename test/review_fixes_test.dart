@@ -74,8 +74,7 @@ void main() {
     expect(label.value, 80);
     expect(label.previous, 100);
   });
-  testWidgets(
-      'Changing waist regenerates body and clothing with new measurements',
+  testWidgets('Changing waist in inches refits the saved garment locally',
       (tester) async {
     final prompts = <String>[];
     await tester.pumpWidget(MaterialApp(
@@ -100,8 +99,11 @@ void main() {
     state.editMeasurement('Waist', '40'); // explicitly select inches
     await tester.runAsync(() async => await state.generate(edit: true));
     await tester.pump();
-    expect(prompts.length, 4);
-    expect(prompts.last, contains('101.6'));
+    expect(prompts.length, 2);
+    expect(
+        double.parse(state.resultMeasurements['Waist']), closeTo(101.6, .001));
+    expect(state.resizeSource, isNotNull);
+    expect(state.output, isNot(same(state.resizeSource)));
     expect(find.textContaining('Could not'), findsNothing);
   });
 

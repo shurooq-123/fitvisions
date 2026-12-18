@@ -14,6 +14,14 @@ test('Uses registered email and sends a saved event only once across retries',as
  const original=globalThis.fetch;let saved=null,sends=0;
  globalThis.fetch=async(url,options)=>{
   let fields;
+  if(url.endsWith('documents:commit')){
+    const {writes}=JSON.parse(options.body);
+    assert.equal(writes.length,2);
+    assert.equal(writes[1].update.fields.record.referenceValue,writes[0].update.name);
+    assert.match(writes[1].update.name,/recent\/notifications\/entries/);
+    saved=writes[0].update.fields;
+    return Response.json({writeResults:[{},{}]});
+  }
   if(url.includes('/users/'))fields={email:{stringValue:'alice@example.com'}};
   else if(url.includes('/history/'))fields={uid:{stringValue:'alice'},email:{stringValue:'alice@example.com'},kind:{stringValue:'avatar'}};
   else {

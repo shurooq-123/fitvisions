@@ -1,3 +1,4 @@
+import '../services/app_data_service.dart';
 import '../services/app_language.dart';
 import '../constants/app_colors.dart';
 import 'dart:convert';
@@ -31,6 +32,11 @@ class HistoryPreview extends StatelessWidget {
 }
 
 void showHistoryResult(BuildContext context, Map<String, dynamic> data) {
+  final full = data['imageRef'] is String && data['uid'] == AppDataService.uid;
+  final saved = data['editData'];
+  final measures = saved is Map ? saved['measurements'] : null;
+  final details = saved is Map ? saved['outfitDetails'] : null;
+  final previous = details is Map ? details['previousMeasurements'] : null;
   showDialog(
       context: context,
       builder: (_) => AlertDialog(
@@ -49,11 +55,31 @@ void showHistoryResult(BuildContext context, Map<String, dynamic> data) {
                       SizedBox(
                           height: 330,
                           child: SingleChildScrollView(
-                              child:
-                                  ZoomableResult(child: HistoryPreview(data)))),
-                      const AppText('Saved preview'),
-                    ] else
+                              child: ZoomableResult(
+                                  child: full
+                                      ? SavedImage(data['imageRef'])
+                                      : HistoryPreview(data)))),
+                      AppText(full ? 'Original image' : 'Saved preview'),
+                    ] else if (saved == null && data['kind'] != null)
                       const AppText('No saved image for this older activity.'),
+                    if (details is Map &&
+                        details['images'] is List &&
+                        data['uid'] == AppDataService.uid)
+                      for (final image in details['images'])
+                        SizedBox(
+                            height: 320,
+                            child: ZoomableResult(
+                                child: SavedImage(image['imageRef']))),
+                    if (details is Map && details['changes'] != null)
+                      Text(details['changes'].toString()),
+                    if (details is Map && details['recommendations'] != null)
+                      Text(details['recommendations'].toString()),
+                    if (measures is Map)
+                      for (final e in measures.entries)
+                        if (e.value != null &&
+                            !e.key.toString().endsWith('ImagePath'))
+                          Text(
+                              '${tr(e.key.toString())} • ${previous is Map && previous[e.key] != null && previous[e.key] != e.value ? "${previous[e.key]} → " : ""}${e.value}'),
                   ],
                 ))),
             actions: [

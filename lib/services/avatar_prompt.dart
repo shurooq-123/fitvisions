@@ -27,7 +27,7 @@ String cloudAvatarAnglePrompt(AvatarViewAngle angle,
     'shoulder width, proportions, outfit cut, sleeves, hem, color and fabric. '
     'Keep both feet and the entire head visible against the same flat blush pink background (#FAF0F3). '
     '${angle == AvatarViewAngle.back ? 'Show the back of the head and outfit; the face and front neckline must be out of view. ' : ''}'
-    '${hasPortrait ? 'Preserve the avatar’s facial features wherever visible from this angle.' : _blankAvatarFace} '
+    '${hasPortrait ? 'Reference image 1 is the ORIGINAL portrait and the sole authority for facial identity. Preserve its facial features wherever visible from this angle; image 0 controls only body, clothing and pose.' : _blankAvatarFace} '
     'One avatar, no labels and no extra objects.';
 
 String avatarPrompt(Map<String, String> measurements,
@@ -54,22 +54,19 @@ String cloudMeasuredAvatarPrompt(
   final waist = double.parse(measurements['Waist']!);
   final hips = double.parse(measurements['Hips']!);
   final shoulder = measurements['Shoulders'];
-  final build = switch (waist) {
-    >= 122 =>
-      'A distinctly very full build with a large abdomen, broad chest and shoulders, full hips, upper arms and thighs, matching the reference silhouette.',
-    >= 114 =>
-      'A very full build with a prominent abdomen in profile, a broad chest, wide rounded hips and thick thighs and calves.',
-    >= 106 =>
-      'A visibly full build with a strongly rounded abdomen, full chest, broad hips and thick legs.',
-    >= 98 =>
-      'A full build with a clearly projecting abdomen, a full chest, rounded hips and substantial upper legs.',
-    >= 90 =>
-      'A moderately full build with a visibly rounded abdomen, fuller chest and hips, and broader thighs.',
-    >= 82 =>
-      'A slightly full build with a gently rounded abdomen and subtle fullness through the chest, hips and thighs.',
-    >= 72 => 'A medium build with the given torso proportions.',
-    _ => 'A slimmer build with the given torso proportions.',
-  };
+  final build = regionalShape(measurements) +
+      switch (waist) {
+        >= 122 =>
+          'A distinctly very full build with a large abdomen, with independently measured chest, shoulders and hips, matching the reference silhouette.',
+        >= 114 => 'A very full build with a prominent abdomen in profile.',
+        >= 106 => 'A visibly full build with a strongly rounded abdomen.',
+        >= 98 => 'A full build with a clearly projecting abdomen.',
+        >= 90 => 'A moderately full build with a visibly rounded abdomen.',
+        >= 82 =>
+          'A slightly full build with a gently rounded abdomen and subtle fullness at the abdomen only.',
+        >= 72 => 'A medium waist with the given torso proportions.',
+        _ => 'A slimmer waist with the given torso proportions.',
+      };
   final stature = switch (height) {
     < 145 => 'A very short adult with visibly short stature and shorter limbs.',
     < 160 => 'A short adult with proportionately shorter limbs.',
@@ -80,9 +77,10 @@ String cloudMeasuredAvatarPrompt(
   };
   // The shape guide uses a fixed 250 cm frame with an 86% vertical drawing area.
   final framePercent = (height * .86 / 250 * 100).round();
-  final framing = 'Use a consistent full-body camera scale and ground line. '
-      'From crown to soles the subject should occupy about $framePercent% of the image height. '
-      'Keep the surrounding blank space and do not crop or enlarge short subjects to fill the frame. ';
+  final framing = statureShape(height, chest, waist, hips) +
+      'Use a consistent full-body camera scale and ground line. '
+          'From crown to soles the subject should occupy about $framePercent% of the image height. '
+          'Keep the surrounding blank space and do not crop or enlarge short subjects to fill the frame. ';
   final outfit = switch (garment) {
     AvatarGarment.separates =>
       'A separate shirt and trousers, with two distinct trouser legs.',
@@ -107,7 +105,7 @@ String cloudMeasuredAvatarPrompt(
     return 'Generate ONE realistic full-body adult ${gender?.subject ?? 'human'} for a fashion fitting. '
         '${hasMeasurementGuide ? 'Reference image ${hasPortrait ? 1 : 0} is the measured body-shape guide with front and side views of the same body. Use both as geometry references, particularly the abdomen depth in profile. Output one front-facing person only. ' : ''}'
         '$stature $framing'
-        '$build The large body proportions must be immediately visible when the measurements call for them. '
+        '$build Make regional differences clearly visible without changing unrelated areas. '
         'Show the natural abdomen shape and waist width in a straight front pose, '
         'with both arms relaxed away from the sides. Wear a plain fitted charcoal T-shirt and trousers. '
         'Head to toe, flat blush pink background (#FAF0F3), no text. Entered measurements: height $height cm, '
@@ -118,7 +116,7 @@ String cloudMeasuredAvatarPrompt(
         'Preserve the measured proportions. No slimming, cinched waist, shaping garments, or stylization. '
         '${hasPortrait ? 'Reference image 0 is the face only. Preserve the same person: face shape, eyes, eyebrows, nose, lips, skin tone and distinctive facial features. Do not substitute a generic face or beautify it into another identity. Ignore its clothing, pose and body shape.' : syntheticIdentity}';
   }
-  final garmentReplacement = hasClothing && garment == null
+  final garmentReplacement = hasClothing
       ? 'VIRTUAL TRY-ON. Image 0 supplies the person and exact body shape only. '
           'Image 1 supplies the entire visible outfit and garment silhouette. '
           'Replace every visible garment from image 0 with the complete outfit in image 1. '
@@ -130,7 +128,7 @@ String cloudMeasuredAvatarPrompt(
           'Do not merely recolour or redraw the fitting clothes. '
       : '';
   return '${garmentReplacement}Edit reference image 0 in place. It shows the complete person to dress. '
-      'Preserve the person’s face, pose, shoulder width, chest volume, abdominal depth, hip width and leg fullness. '
+      '${hasPortrait ? 'Image 0 controls BODY GEOMETRY AND POSE ONLY, never facial identity. Any invented face in image 0 must be replaced with the original portrait face.' : 'Preserve the blank face from image 0.'} Preserve pose, shoulder width, chest volume, abdominal depth, hip width and leg fullness. '
       'Change only the clothes, leaving the same body underneath. '
       'The selected avatar is an adult ${gender?.subject ?? 'person'}. Preserve this gender and all entered measurements even for unisex clothing. Never infer the avatar gender or body dimensions from the garment or its model. '
       '$stature $framing'
@@ -147,9 +145,9 @@ String cloudMeasuredAvatarPrompt(
       '${size == null ? '' : 'Selected chart size $size. The entered numbers take priority over the label. '}'
       '$build Preserve those proportions under the clothing and in the silhouette. '
       'Do not slim the body, pull in the abdomen, narrow the shoulders, or hide the torso in a baggy garment. '
-      '$outfit '
+      '${hasClothing ? 'Read the garment type and length from the outfit photo. Keep a dress as one continuous skirt. The uploaded clothing photo overrides generic garment labels: copy its actual pieces, cut, fabric, patterns and hem exactly; do not invent a substitute outfit.' : outfit} '
       '${hasClothing ? 'Reference image 1 is the outfit only. Preserve its color, pattern, neckline, sleeves, and hem. Ignore any person or body in that reference.' : 'Use a simple neutral outfit.'} '
-      '${hasPortrait ? 'Reference image ${hasClothing ? 2 : 1} is the original personal face photo. Preserve that same identity, face shape, eyes, eyebrows, nose, lips and skin tone on the avatar. Use it for facial identity only; keep the measured body from image 0. The clothing reference exclusively controls headwear: retain its kumma cap or wrapped Omani mussar on this same person. A bare head or different hairstyle in the face photo must NEVER remove, replace or uncover the clothing-reference headwear. Fit the headwear around the preserved face; keep the mussar folds or kumma embroidery intact. Do not replace the face with a generic model or the clothing-reference person.' : _blankAvatarFace} '
+      '${hasPortrait ? 'Reference image ${hasClothing ? 2 : 1} is the original personal face photo. Preserve that same identity, face shape, eyes, eyebrows, nose, lips and skin tone on the avatar. Use it for facial identity only; keep the measured body from image 0. The clothing reference exclusively controls headwear IF any is visible in it. Retain that exact headwear on this person; otherwise add none. A bare head in the portrait cannot remove headwear present in the clothing reference. Preserve the original portrait facial proportions and distinctive features without beautifying, averaging, changing age or substituting a generic face. Do not replace the face with a generic model or the clothing-reference person.' : _blankAvatarFace} '
       '${changes.isEmpty ? '' : 'Requested garment changes: $changes.'}';
 }
 
@@ -169,3 +167,72 @@ const regionalTryOnAccessories =
     'Only with the selected traditional Omani, Dhofari or mukhawar outfit, add matching mafraq, necklace, banajri and rings, and a coordinated sheila without hiding embroidery. '
     'Preserve ONLY the construction of the selected reference, never combine regional outfits. For the female Omani three-piece outfit the embroidered lihaf matches the sirwal. '
     'Do not add these accessories to graduation, casual, western or ordinary formal clothing. Photorealistic fabric and proportions.';
+
+String statureShape(double height, double chest, double waist, double hips) {
+  final widest = [chest, waist, hips].reduce((a, b) => a > b ? a : b);
+  if (height < 160 && widest / height >= .70) {
+    return 'Widest torso circumference is ${(100 * widest / height).toStringAsFixed(1)}% of stature. Short, broad, full-bodied adult. Keep a compact torso, short legs and substantial width relative to height. No elongated fashion-model proportions. ';
+  }
+  return '';
+}
+
+String avatarRefitPrompt(Map<String, String> before, Map<String, String> after,
+    bool reshape, String changes, bool portrait) {
+  final instructions = StringBuffer(
+      'Edit the single dressed avatar in image 0. Preserve identity, face, pose, camera scale, ground line and background. ');
+  if (reshape) {
+    double value(String key) => double.parse(after[key]!);
+    instructions.write(
+        'Image 1 controls body geometry ONLY. Match its front silhouette and side depth. Ignore its clothes and do not render the guide. Show one front view. ');
+    instructions.write(regionalShape(after));
+    instructions.write(statureShape(
+        value('Height'), value('Chest'), value('Waist'), value('Hips')));
+    for (final key in ['Height', 'Chest', 'Waist', 'Hips', 'Shoulders']) {
+      final old = double.tryParse(before[key] ?? '');
+      if (!after.containsKey(key)) {
+        if (key == 'Shoulders')
+          instructions
+              .write('Use natural shoulder width proportional to chest. ');
+        continue;
+      }
+      final target = value(key);
+      final label = key == 'Shoulders' ? 'Shoulder width across the back' : key;
+      instructions.write('$label $target cm. ');
+      if (old != null && old > 0 && old != target) {
+        instructions.write(
+            'Change $key from $old to $target cm, scale by ${(target / old).toStringAsFixed(4)}. ');
+      }
+    }
+    instructions.write(
+        'Chest, waist and hips are circumferences. Keep unchanged dimensions fixed in cm. Fit the same garment naturally over the new shape. ');
+  } else {
+    instructions.write('Keep body shape and height unchanged. ');
+  }
+  if (portrait)
+    instructions
+        .write('Image ${reshape ? 2 : 1} supplies facial identity only. ');
+  if (changes.isNotEmpty)
+    instructions.write('Apply only these explicit clothing edits: $changes. ');
+  instructions.write(
+      'Lock every other garment detail from image 0: exact pieces, cut, relative hem length, neckline, sleeves, fabric, colors, print, embroidery placement, headwear and accessories. No redesign, additions, labels or text.');
+  return instructions.toString();
+}
+
+String regionalShape(Map<String, String> values) {
+  final text = StringBuffer(
+      'Shape each region independently. Never scale the entire body from waist size. ');
+  for (final (a, b) in [
+    ('Waist', 'Chest'),
+    ('Waist', 'Hips'),
+    ('Chest', 'Hips')
+  ]) {
+    final delta = double.parse(values[a]!) - double.parse(values[b]!);
+    if (delta.abs() < 0.01) {
+      text.write('$a and $b have equal girth. ');
+    } else {
+      text.write(
+          '${delta > 0 ? a : b} circumference exceeds ${delta > 0 ? b : a} by ${delta.abs().toStringAsFixed(1)} cm. ');
+    }
+  }
+  return '${text}Respect the shoulder span separately. Preserve these contrasts in the visible fabric drape. ';
+}

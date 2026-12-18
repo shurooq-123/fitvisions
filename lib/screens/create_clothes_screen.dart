@@ -485,7 +485,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                       ? (male
                           ? selectOmaniMaleReference(details)
                           : selectOmaniFemaleReference(details))
-                      : dressReference;
+                      : selectDesignDressReference(details);
                   final graduationInstructions =
                       graduation ? graduationRules : '';
                   Navigator.push(
@@ -501,6 +501,8 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                                 outfitDetails: [
                                   graduationInstructions,
                                   if (traditional) rules,
+                                  if (!traditional && !graduation)
+                                    designCategoryInstructions(details),
                                   if (selectedDress != null)
                                     selectedDress.description,
                                 ].join(' '),
@@ -584,7 +586,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                                             borderRadius:
                                                 BorderRadius.circular(12)),
                                         textStyle: const TextStyle(
-                                            fontFamily: 'sans-serif',
+                                            fontFamily: 'TimesNewRoman',
                                             fontSize: 21,
                                             fontWeight: FontWeight.bold),
                                       ),

@@ -6,6 +6,41 @@ import 'package:fitvisions/services/body_size_presets.dart';
 import 'package:fitvisions/services/measurement_avatar.dart';
 
 void main() {
+  test('A larger waist does not imply a larger chest or hips', () {
+    const a = {
+      'Height': '178',
+      'Chest': '86',
+      'Waist': '68',
+      'Hips': '94',
+      'Shoulders': '38'
+    };
+    final b = {...a, 'Waist': '114'};
+    final prompt = avatarRefitPrompt(a, b, true, '', false);
+    expect(prompt, contains('Waist circumference exceeds Chest by 28.0 cm'));
+    expect(prompt, contains('Waist circumference exceeds Hips by 20.0 cm'));
+    expect(prompt, isNot(contains('Change Chest')));
+    expect(prompt, isNot(contains('Change Hips')));
+    expect(
+        cloudMeasuredAvatarPrompt(b,
+            garment: null, hasClothing: true, hasPortrait: false),
+        isNot(contains('a broad chest')));
+  });
+  test('Short large refit preserves outfit and distinguishes unchanged girths',
+      () {
+    const target = {
+      'Height': '150',
+      'Chest': '130',
+      'Waist': '115',
+      'Hips': '135'
+    };
+    final prompt = avatarRefitPrompt(
+        {...target, 'Height': '180'}, target, true, '', false);
+    expect(prompt, contains('Short, broad'));
+    expect(prompt, contains('Change Height from 180.0 to 150.0'));
+    expect(prompt, isNot(contains('Change Waist')));
+    expect(prompt, contains('embroidery placement'));
+    expect(statureShape(180, 130, 115, 135), isEmpty);
+  });
   testWidgets('Mismatched clothing stops generation before any image request',
       (tester) async {
     var calls = 0;
@@ -117,9 +152,9 @@ void main() {
     tester.widget<IconButton>(next).onPressed!();
     await tester.pumpAndSettle();
     expect(generatorCalls, 3);
-    expect(referenceCounts.last, 1);
+    expect(referenceCounts.last, 2);
     expect(sentPrompts.last, contains('true right-side profile'));
-    expect(sentPrompts.last, contains('Preserve the avatar’s facial features'));
+    expect(sentPrompts.last, contains('sole authority for facial identity'));
     expect(find.text('Right'), findsOneWidget);
     tester.widget<IconButton>(previous).onPressed!();
     await tester.pumpAndSettle();
@@ -179,10 +214,8 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 2));
     });
     await tester.pumpAndSettle();
-    expect(generatorCalls, 5);
-    expect(sentPrompts.last, contains('Height 172.72 cm'));
-    expect(
-        sentPrompts.last, contains('Shoulder width across the back 53.5 cm'));
+    expect(generatorCalls, 3);
+    expect(find.text('68.00 in'), findsOneWidget);
   });
 
   test('Every size sends actual chest, waist, hip and shoulder values', () {
@@ -279,7 +312,8 @@ void main() {
       expect(body, contains('smooth, blank face'));
       expect(
           body, contains('Reference image 0 is the measured body-shape guide'));
-      expect(body, contains('full hips, upper arms and thighs'));
+      expect(
+          body, contains('independently measured chest, shoulders and hips'));
       final outfit = cloudMeasuredAvatarPrompt(values,
           garment: null, hasClothing: true, hasPortrait: false, gender: gender);
       expect(outfit,

@@ -37,17 +37,36 @@ class AdminSystemScreen extends StatelessWidget {
                       style:
                           TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 30),
+                  const AppText('Feedback',
+                      style: TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.normal)),
+                  const SizedBox(height: 16),
+                  Builder(builder: (context) {
+                    bool newest = true;
+                    return StatefulBuilder(builder: (context, refresh) {
+                      return Column(children: [
+                        DropdownButton<bool>(
+                            isExpanded: true,
+                            value: newest,
+                            items: const [
+                              DropdownMenuItem(
+                                  value: true, child: AppText('Newest first')),
+                              DropdownMenuItem(
+                                  value: false, child: AppText('Oldest first'))
+                            ],
+                            onChanged: (v) =>
+                                refresh(() => newest = v ?? true)),
+                        feedbackList(newest)
+                      ]);
+                    });
+                  }),
+                  const SizedBox(height: 24),
                   const AppText('Subscription Plans',
-                      style:
-                          TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                      style: TextStyle(
+                          fontSize: 20, fontWeight: FontWeight.normal)),
                   const SizedBox(height: 16),
                   plansCard(context),
                   const SizedBox(height: 30),
-                  const AppText('Feedback',
-                      style:
-                          TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
-                  feedbackList(),
                   const SizedBox(height: 24),
                 ])),
           ))))),
@@ -113,8 +132,8 @@ class AdminSystemScreen extends StatelessWidget {
               child: AppText(
                 'Manage Subscription Plans',
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                  fontWeight: FontWeight.normal,
                 ),
               ),
             ),
@@ -129,7 +148,7 @@ class AdminSystemScreen extends StatelessWidget {
     );
   }
 
-  Widget feedbackList() {
+  Widget feedbackList(bool newest) {
     return StreamBuilder<QuerySnapshot>(
       stream: (firestore ?? FirebaseFirestore.instance)
           .collection('feedback')
@@ -149,8 +168,9 @@ class AdminSystemScreen extends StatelessWidget {
           ..sort((a, b) {
             final at = (a.data() as Map<String, dynamic>)['createdAt'];
             final bt = (b.data() as Map<String, dynamic>)['createdAt'];
-            return (bt is Timestamp ? bt.millisecondsSinceEpoch : 0)
-                .compareTo(at is Timestamp ? at.millisecondsSinceEpoch : 0);
+            return (newest ? 1 : -1) *
+                (bt is Timestamp ? bt.millisecondsSinceEpoch : 0)
+                    .compareTo(at is Timestamp ? at.millisecondsSinceEpoch : 0);
           });
 
         if (feedbacks.isEmpty) {
@@ -167,12 +187,43 @@ class AdminSystemScreen extends StatelessWidget {
           );
         }
 
+        final ratings = <int>[];
+        final people = <String>{};
+        for (final doc in feedbacks) {
+          final d = doc.data() as Map<String, dynamic>;
+          final score = int.tryParse('${d['rating']}');
+          if (score == null || score < 1 || score > 5) continue;
+          ratings.add(score);
+          people.add('${d['uid'] ?? d['email'] ?? doc.id}');
+        }
         return Column(
-          children: feedbacks.map((doc) {
-            final data = doc.data() as Map<String, dynamic>;
+          children: [
+            if (ratings.isNotEmpty)
+              Card(
+                  child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(children: [
+                        Text(
+                            '${tr("Average rating")}  ${(ratings.reduce((a, b) => a + b) / ratings.length).toStringAsFixed(2)} / 5',
+                            style: Theme.of(context).textTheme.titleLarge),
+                        Text(
+                            '${tr("Reviewers")}: ${people.length} • ${tr("Ratings")}: ${ratings.length}'),
+                        for (int i = 5; i > 0; i--)
+                          Row(children: [
+                            Text('$i ★  '),
+                            Expanded(
+                                child: LinearProgressIndicator(
+                                    value: ratings.where((v) => v == i).length /
+                                        ratings.length)),
+                            Text('  ${ratings.where((v) => v == i).length}')
+                          ])
+                      ]))),
+            ...feedbacks.map((doc) {
+              final data = doc.data() as Map<String, dynamic>;
 
-            return FeedbackMessage(data);
-          }).toList(),
+              return FeedbackMessage(data);
+            })
+          ],
         );
       },
     );

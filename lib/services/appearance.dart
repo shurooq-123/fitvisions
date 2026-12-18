@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'recent_records.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,5 +17,7 @@ class Appearance {
     mode.value = dark ? ThemeMode.dark : ThemeMode.light;
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool(_key, dark);
+    unawaited(RecentRecords.savePreferences(preferences)
+        .catchError((Object e) => debugPrint('Preference sync pending')));
   }
 }

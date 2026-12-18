@@ -53,7 +53,7 @@ class PrototypeButton extends StatelessWidget {
               child: AppText(label,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 16)))));
+                      fontWeight: FontWeight.normal, fontSize: 16)))));
 }
 
 class PrototypeNav extends StatelessWidget {
@@ -72,9 +72,9 @@ class PrototypeNav extends StatelessWidget {
               selectedItemColor: AppColors.accent(context),
               unselectedItemColor: AppColors.muted(context, prototypeBrown),
               selectedLabelStyle:
-                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  const TextStyle(fontWeight: FontWeight.normal, fontSize: 12),
               unselectedLabelStyle:
-                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  const TextStyle(fontWeight: FontWeight.normal, fontSize: 12),
               type: BottomNavigationBarType.fixed,
               onTap: (i) {
                 final route =
@@ -142,7 +142,7 @@ class PrototypePage extends StatelessWidget {
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                           fontSize: 22,
-                                          fontWeight: FontWeight.bold)),
+                                          fontWeight: FontWeight.normal)),
                                   const SizedBox(height: 20)
                                 ],
                                 child,

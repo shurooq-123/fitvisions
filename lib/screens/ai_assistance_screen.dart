@@ -1,3 +1,8 @@
+import '../services/account_archive.dart';
+import 'package:flutter/services.dart';
+import 'dart:ui' as ui;
+import '../services/app_data_service.dart';
+import '../services/subscription_access.dart';
 import '../services/recommendation_look.dart';
 import '../widgets/assistant_answer.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -117,7 +122,9 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
           };
           final clothingPath = data['clothImagePath'];
           if (clothingPath is String && clothingPath.isNotEmpty) {
-            if (clothingPath.startsWith('gs://') ||
+            if (clothingPath.startsWith(AccountArchive.prefix)) {
+              savedOutfit = await AccountArchive.read(clothingPath);
+            } else if (clothingPath.startsWith('gs://') ||
                 clothingPath.startsWith('https://')) {
               savedOutfit = await FirebaseStorage.instance
                   .refFromURL(clothingPath)
@@ -140,6 +147,74 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
   void dispose() {
     input.dispose();
     super.dispose();
+  }
+
+  Future<String?> planAnswer(String question) async {
+    if (widget.recommendations || widget.request != null) return null;
+    final ar = AppLanguage.locale.value.languageCode == 'ar';
+    final personal = RegExp(
+            r'my (current )?(plan|subscription)|when .*expir|اشتراكي|باقتي',
+            caseSensitive: false)
+        .hasMatch(question);
+    final plans = RegExp(
+            r'subscription plans?|available plans?|pricing|باقات|خطط الاشتراك|اسعار الاشتراك|أسعار الاشتراك',
+            caseSensitive: false)
+        .hasMatch(question);
+    if (!personal && !plans) return null;
+    try {
+      final lines = <String>[];
+      if (personal) {
+        final current = await AppDataService.subscriptionStream().first;
+        lines.add(current == null
+            ? (ar ? 'لا يوجد اشتراك نشط.' : 'You have no active subscription.')
+            : '${ar ? "باقتك" : "Your plan"}: ${current["plan"]} • ${ar ? "تنتهي" : "Expires"} ${(current["expiresAt"] as DateTime).toLocal().toString().split(" ").first}');
+      }
+      final docs = await FirebaseFirestore.instance
+          .collection('plans')
+          .orderBy('price')
+          .get();
+      for (final doc in docs.docs) {
+        final d = doc.data();
+        final months = SubscriptionAccess.planMonths(d);
+        if (months > 0 && d['price'] is num)
+          lines.add(
+              '${d["name"]} • ${d["price"]} ${ar ? "ر.ع." : "OMR"} • $months ${ar ? "شهر" : "month(s)"}');
+      }
+      lines.add(ar
+          ? 'من الملف الشخصي افتحي الاشتراك واختاري الباقة. الدفع تجريبي والتجديد بعد انتهاء الاشتراك.'
+          : 'Open Profile → Subscription and select a plan. Payment is simulated. Renew after expiry.');
+      return lines.join('\n');
+    } catch (_) {
+      return ar
+          ? 'تعذّر تحميل الباقات. افتحي الاشتراك من الملف الشخصي.'
+          : 'Plans are unavailable. Open Profile → Subscription to retry.';
+    }
+  }
+
+  Future<void> saveLook(Uint8List bytes) async {
+    var message = 'Could not save the image.';
+    try {
+      final codec = await ui.instantiateImageCodec(bytes);
+      try {
+        final image = (await codec.getNextFrame()).image;
+        try {
+          final png = await image.toByteData(format: ui.ImageByteFormat.png);
+          await const MethodChannel('fitvisions/downloads')
+              .invokeMethod<String>(
+                  'savePreview',
+                  png!.buffer
+                      .asUint8List(png.offsetInBytes, png.lengthInBytes));
+          message = 'Saved to Downloads / FitVisions.';
+        } finally {
+          image.dispose();
+        }
+      } finally {
+        codec.dispose();
+      }
+    } catch (_) {}
+    if (mounted)
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: AppText(message)));
   }
 
   Future<void> send() async {
@@ -167,45 +242,47 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
       error = null;
     });
     final pending = [
-      ...messages,
+      ...messages.where((m) => m['local'] == null),
       {'role': 'user', 'content': text}
     ];
     try {
-      final answer = await (widget.request ?? AiGenerationService.assistance)(
-          widget.recommendations ? '/recommendations' : '/chat', {
-        'language': AppLanguage.locale.value.languageCode,
-        if (widget.recommendations) ...{
-          if (!widget.designRecommendations) 'measurements': measurements,
-          'recommendationMode':
-              widget.designRecommendations ? 'design' : 'avatar',
-          'skinTone': skinTone,
-          'structuredLooks': true,
-          if (gender != null) 'gender': gender!.name,
-          if ((widget.referenceImage ?? savedOutfit) != null)
-            'image': await AiGenerationService.reference(
-                (widget.referenceImage ?? savedOutfit)!),
-          'preferences': (widget.clothingContext.isEmpty
-                  ? text
-                  : '${widget.clothingContext}. $text')
-              .substring(
-                  0,
-                  (widget.clothingContext.isEmpty
-                          ? text
-                          : '${widget.clothingContext}. $text')
-                      .length
-                      .clamp(0, 500))
-        } else
-          'messages': (pending.length > 11
-                  ? pending.sublist(pending.length - 11)
-                  : pending)
-              .map((m) => {
-                    'role': m['role'],
-                    'content': m['content']!.length > 2000
-                        ? m['content']!.substring(0, 2000)
-                        : m['content']
-                  })
-              .toList(),
-      });
+      final localAnswer = await planAnswer(text);
+      final answer = localAnswer ??
+          await (widget.request ?? AiGenerationService.assistance)(
+              widget.recommendations ? '/recommendations' : '/chat', {
+            'language': AppLanguage.locale.value.languageCode,
+            if (widget.recommendations) ...{
+              if (!widget.designRecommendations) 'measurements': measurements,
+              'recommendationMode':
+                  widget.designRecommendations ? 'design' : 'avatar',
+              'skinTone': skinTone,
+              'structuredLooks': true,
+              if (gender != null) 'gender': gender!.name,
+              if ((widget.referenceImage ?? savedOutfit) != null)
+                'image': await AiGenerationService.reference(
+                    (widget.referenceImage ?? savedOutfit)!),
+              'preferences': (widget.clothingContext.isEmpty
+                      ? text
+                      : '${widget.clothingContext}. $text')
+                  .substring(
+                      0,
+                      (widget.clothingContext.isEmpty
+                              ? text
+                              : '${widget.clothingContext}. $text')
+                          .length
+                          .clamp(0, 500))
+            } else
+              'messages': (pending.length > 11
+                      ? pending.sublist(pending.length - 11)
+                      : pending)
+                  .map((m) => {
+                        'role': m['role'],
+                        'content': m['content']!.length > 2000
+                            ? m['content']!.substring(0, 2000)
+                            : m['content']
+                      })
+                  .toList(),
+          });
       if (!mounted) return;
       final looks = widget.recommendations
           ? RecommendationLook.parse(answer)
@@ -239,6 +316,20 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
           FirebaseAuth.instance.currentUser?.uid == owner) {
         recommendedAt = DateTime.now().toIso8601String();
         try {
+          await AppDataService.saveRecommendation(
+                  design: widget.designRecommendations,
+                  images: visuals,
+                  answer: answer,
+                  measurements: measurements,
+                  skinTone: skinTone.toString())
+              .timeout(const Duration(seconds: 60));
+        } catch (_) {
+          if (mounted)
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                content: AppText(
+                    'Could not confirm saving recommendations to history.')));
+        }
+        try {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(
               'recommendations.${widget.designRecommendations ? 'design.' : ''}$owner',
@@ -262,8 +353,16 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
           recommendationLooks = looks;
         } else {
           messages
-            ..add({'role': 'user', 'content': text})
-            ..add({'role': 'assistant', 'content': answer});
+            ..add({
+              if (localAnswer != null) 'local': 'true',
+              'role': 'user',
+              'content': text
+            })
+            ..add({
+              if (localAnswer != null) 'local': 'true',
+              'role': 'assistant',
+              'content': answer
+            });
           input.clear();
         }
       });
@@ -423,18 +522,27 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                                 borderRadius: BorderRadius.circular(20),
                                 child:
                                     Image.memory(recommendationImages[index])),
+                            TextButton.icon(
+                                onPressed: () =>
+                                    saveLook(recommendationImages[index]),
+                                icon: const Icon(Icons.download),
+                                label: const AppText('Download')),
                             if (index < recommendationLooks.length) ...[
                               const SizedBox(height: 8),
                               Text(
                                   '${tr('Cut')}: ${recommendationLooks[index].cut}'),
                               Text(
                                   '${tr('Fabric')}: ${recommendationLooks[index].fabric}'),
+                              Text(
+                                  '${tr("Matching colours")}: ${recommendationLooks[index].colours}'),
                             ],
                             const SizedBox(height: 16),
                           ],
                           const SizedBox(height: 8),
-                          const AppText(
-                              'Cuts and colours inspired by your measurements and skin tone.',
+                          AppText(
+                              widget.designRecommendations
+                                  ? 'Colours based on your skin tone and design choices.'
+                                  : 'Cuts and colours inspired by your measurements and skin tone.',
                               textAlign: TextAlign.center),
                         ])
                       : widget.request != null

@@ -1,3 +1,4 @@
+import '../services/account_archive.dart';
 import '../services/app_language.dart';
 import 'dart:io';
 import 'dart:typed_data';
@@ -19,11 +20,13 @@ class SavedImage extends StatefulWidget {
 class _SavedImageState extends State<SavedImage> {
   Future<Uint8List?>? image;
   void load() {
-    image = widget.path.startsWith('gs://')
-        ? FirebaseStorage.instance
-            .refFromURL(widget.path)
-            .getData(5 * 1024 * 1024)
-        : null;
+    image = widget.path.startsWith(AccountArchive.prefix)
+        ? AccountArchive.read(widget.path)
+        : widget.path.startsWith('gs://')
+            ? FirebaseStorage.instance
+                .refFromURL(widget.path)
+                .getData(5 * 1024 * 1024)
+            : null;
   }
 
   @override

@@ -8,7 +8,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
-import '../services/appearance.dart';
+import '../widgets/appearance_switch.dart';
 import '../constants/app_colors.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -59,25 +59,27 @@ class ProfileScreen extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.center,
                                       children: [
-                                        AppText(name.isEmpty ? 'User' : name,
+                                        Text(name.isEmpty ? 'User' : name,
                                             textAlign: TextAlign.center,
                                             style: const TextStyle(
                                                 fontSize: 21,
-                                                fontWeight: FontWeight.w600)),
+                                                fontWeight: FontWeight.normal)),
                                         const SizedBox(height: 5),
-                                        AppText(
+                                        Text(
+                                            textDirection: TextDirection.ltr,
                                             data['email'] ?? user.email ?? '',
                                             style:
-                                                const TextStyle(fontSize: 12)),
+                                                const TextStyle(fontSize: 15)),
                                         if ((data['phone'] ?? '')
                                             .toString()
                                             .isNotEmpty)
-                                          AppText(
+                                          Text(
+                                              textDirection: TextDirection.ltr,
                                               '${data['phone']}'.startsWith('+')
                                                   ? '${data['phone']}'
                                                   : '+968 ${data['phone']}',
                                               style: const TextStyle(
-                                                  fontSize: 12)),
+                                                  fontSize: 15)),
                                       ])
                                 ])),
                             group(context, [
@@ -104,7 +106,7 @@ class ProfileScreen extends StatelessWidget {
                                           builder: (_) =>
                                               const AiAssistanceScreen(
                                                   recommendations: true)))),
-                              const _AppearanceSwitch(),
+                              const AppearanceSwitch(),
                               const LanguageSelector(),
                               menu(context, Icons.info_outline, 'About Us',
                                   '/about'),
@@ -157,37 +159,8 @@ class ProfileScreen extends StatelessWidget {
       ListTile(
           dense: true,
           leading: Icon(icon, color: AppColors.accent(context), size: 23),
-          title: AppText(text,
-              style: const TextStyle(fontFamily: 'sans-serif', fontSize: 16)),
+          title: AppText(text, style: const TextStyle(fontSize: 16)),
           trailing:
               const Icon(Icons.chevron_right, color: Colors.grey, size: 22),
           onTap: onTap ?? () => Navigator.pushNamed(context, route));
-}
-
-class _AppearanceSwitch extends StatelessWidget {
-  const _AppearanceSwitch();
-
-  @override
-  Widget build(BuildContext context) {
-    AppLanguage.watch(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return PrototypePanel(
-      radius: 24,
-      padding: 4,
-      child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Wrap(spacing: 12, runSpacing: 8, children: [
-            ChoiceChip(
-                avatar: const Icon(Icons.light_mode_outlined),
-                label: const AppText('Light'),
-                selected: !dark,
-                onSelected: (_) => Appearance.setDark(false)),
-            ChoiceChip(
-                avatar: const Icon(Icons.dark_mode_outlined),
-                label: const AppText('Dark'),
-                selected: dark,
-                onSelected: (_) => Appearance.setDark(true)),
-          ])),
-    );
-  }
 }

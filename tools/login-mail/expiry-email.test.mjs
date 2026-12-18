@@ -13,6 +13,14 @@ test('email goes to account email once and persists delivery receipt',async()=>{
  const now=new Date();const end=new Date(now.getTime()+86400000);
  const document={name:'x/documents/payments/pay1',fields:{uid:{stringValue:'u'},createdAt:{timestampValue:new Date(now.getTime()-86400000*20).toISOString()},expiresAt:{timestampValue:end.toISOString()},durationMonths:{integerValue:'1'},status:{stringValue:'paid'}}};
  globalThis.fetch=async(url,opts={})=>{
+  if(url.endsWith('documents:commit')){
+    const {writes}=JSON.parse(opts.body);
+    assert.equal(writes.length,2);
+    assert.equal(writes[1].update.fields.record.referenceValue,writes[0].update.name);
+    assert.match(writes[1].update.name,/recent\/notifications\/entries/);
+    saved=writes[0].update.fields;
+    return Response.json({writeResults:[{},{}]});
+  }
   if(url.includes('/users/'))return Response.json({fields:{email:{stringValue:'registered@example.com'}}});
   if(opts.method==='PATCH'){saved={...saved,...JSON.parse(opts.body).fields};return Response.json({fields:saved});}
   return Object.keys(saved).length?Response.json({fields:saved}):new Response('{}',{status:404});

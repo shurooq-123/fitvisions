@@ -296,7 +296,12 @@ class BodyMeasurePainter extends CustomPainter {
             style: const TextStyle(color: Colors.white, fontSize: 12)),
         textDirection: TextDirection.ltr)
       ..layout();
-    text.paint(canvas, Offset((size.width - text.width) / 2, 163));
+    final origin = Offset((size.width - text.width) / 2, 163);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            (origin & text.size).inflate(4), const Radius.circular(5)),
+        Paint()..color = const Color(0xff392b26));
+    text.paint(canvas, origin);
   }
 
   @override

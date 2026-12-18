@@ -5,6 +5,25 @@ import 'package:fitvisions/services/omani_outfit.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+      'Original portrait overrides synthetic face and outfit photo overrides labels',
+      () {
+    final prompt = cloudMeasuredAvatarPrompt(
+      {'Height': '170', 'Chest': '90', 'Waist': '75', 'Hips': '100'},
+      garment: null,
+      hasClothing: true,
+      hasPortrait: true,
+    );
+    expect(prompt, contains('BODY GEOMETRY AND POSE ONLY'));
+    expect(
+        prompt, contains('must be replaced with the original portrait face'));
+    expect(prompt,
+        contains('uploaded clothing photo overrides generic garment labels'));
+    expect(prompt, contains('otherwise add none'));
+    expect(prompt, isNot(contains('retain its kumma')));
+    expect(cloudAvatarAnglePrompt(AvatarViewAngle.right, hasPortrait: true),
+        contains('Reference image 1 is the ORIGINAL portrait'));
+  });
   test('Low kumma stays on head and tassel follows dishdasha, not cap', () {
     final prompt = omaniProductInstructions(true, {
       'Headwear': 'Kumma',

@@ -1,3 +1,7 @@
+import '../constants/app_theme.dart';
+import 'admin_activity_screen.dart';
+import '../services/app_data_service.dart';
+import 'revenue_screen.dart';
 import '../widgets/fashion_backdrop.dart';
 import '../services/app_language.dart';
 import '../constants/app_colors.dart';
@@ -6,7 +10,7 @@ import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 import '../services/appearance.dart';
-import 'admin_user_subscriptions_screen.dart';
+import 'admin_users_screen.dart';
 
 enum _AdminSetting { lightMode, darkMode, arabic, english, changePassword }
 
@@ -56,9 +60,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                 (snapshot.hasError ? 'Unavailable' : '…'),
                             onTap: () => Navigator.push(
                               context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    AdminUserSubscriptionsScreen(firestore: db),
+                              accountRoute(
+                                builder: (_) => AdminUsersScreen(firestore: db),
                               ),
                             ),
                           ),
@@ -76,13 +79,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   ? sum + (data['amount'] as num)
                                   : sum;
                             });
-                            return _statBox(
-                              Icons.stacked_line_chart,
-                              'Demo Revenue',
-                              total == null
-                                  ? (snapshot.hasError ? 'Unavailable' : '…')
-                                  : '${total.toStringAsFixed(2)} OMR',
-                            );
+                            return Column(children: [
+                              _statBox(
+                                  Icons.stacked_line_chart,
+                                  'Demo Revenue',
+                                  total == null
+                                      ? (snapshot.hasError
+                                          ? 'Unavailable'
+                                          : '…')
+                                      : '${total.toStringAsFixed(total * 100 == (total * 100).round() ? 2 : 3)} OMR',
+                                  onTap: () => Navigator.push(
+                                      context,
+                                      accountRoute(
+                                          builder: (_) => RevenueScreen(db)))),
+                              if (snapshot.hasData &&
+                                  total != null &&
+                                  total > 0)
+                                _monthlyChart(snapshot.data!.docs),
+                            ]);
                           },
                         ),
                         const SizedBox(height: 10),
@@ -116,6 +130,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 icon: Icon(Icons.arrow_back_ios,
                     size: 32, color: AppColors.ink(context)),
               ),
+              const Spacer(),
+              if (widget.firestore == null && AppDataService.uid != null)
+                AdminFeedbackBell(db, AppDataService.uid!),
               PopupMenuButton<_AdminSetting>(
                 tooltip: tr('Account settings'),
                 onSelected: (setting) async {
@@ -175,17 +192,101 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 28),
-          const AppText('Admin Dashboard',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: const Duration(milliseconds: 550),
+              curve: Curves.easeOutCubic,
+              builder: (_, v, child) => Opacity(
+                  opacity: v,
+                  child: Transform.translate(
+                      offset: Offset(0, 18 * (1 - v)), child: child)),
+              child: Container(
+                  width: MediaQuery.sizeOf(context)
+                          .width
+                          .clamp(0, 440)
+                          .toDouble() *
+                      .90,
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(26),
+                      gradient: const LinearGradient(
+                          colors: [Color(0xff542239), Color(0xff904b69)])),
+                  child: const Row(children: [
+                    Icon(Icons.insights_rounded, color: Colors.white, size: 34),
+                    SizedBox(width: 14),
+                    Expanded(
+                        child: AppText('Admin Dashboard',
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.normal,
+                                fontSize: 24)))
+                  ]))),
           const SizedBox(height: 22),
         ],
       );
 
+  Widget _monthlyChart(
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> payments) {
+    final now = omanDate(Timestamp.now())!;
+    final months =
+        List.generate(6, (i) => DateTime(now.year, now.month - 5 + i));
+    final totals = List<double>.filled(6, 0);
+    for (final payment in payments) {
+      final data = payment.data();
+      final date = omanDate(data['createdAt']);
+      if (date == null ||
+          data['amount'] is! num ||
+          !const ['pending', 'paid', 'demo_active'].contains(data['status']))
+        continue;
+      final index = months.indexOf(DateTime(date.year, date.month));
+      if (index >= 0) totals[index] += (data['amount'] as num).toDouble();
+    }
+    final peak = totals.reduce((a, b) => a > b ? a : b);
+    if (peak <= 0) return const SizedBox.shrink();
+    return Container(
+        width: MediaQuery.sizeOf(context).width.clamp(0, 440).toDouble() * .90,
+        padding: const EdgeInsets.all(16),
+        margin: const EdgeInsets.only(top: 10),
+        decoration: BoxDecoration(
+            color: AppColors.panel(context, panel),
+            borderRadius: BorderRadius.circular(22)),
+        child: Column(children: [
+          const AppText('Last six months • OMR',
+              style: TextStyle(fontWeight: FontWeight.normal)),
+          const SizedBox(height: 12),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (int i = 0; i < 6; i++)
+              Expanded(
+                  child: Tooltip(
+                      message:
+                          '${MaterialLocalizations.of(context).formatMonthYear(months[i])} • ${totals[i].toStringAsFixed(3)} OMR',
+                      child: Column(children: [
+                        FittedBox(
+                            child: Text(totals[i].toStringAsFixed(2),
+                                style: const TextStyle(fontSize: 12))),
+                        TweenAnimationBuilder<double>(
+                            tween: Tween(begin: 0, end: totals[i] / peak),
+                            duration: Duration(milliseconds: 400 + 60 * i),
+                            curve: Curves.easeOutCubic,
+                            builder: (_, v, __) => Container(
+                                width: 19,
+                                height: 3 + v * 68,
+                                margin: const EdgeInsets.symmetric(vertical: 5),
+                                decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(7),
+                                    color: AppColors.accent(context, purple)
+                                        .withValues(alpha: i == 5 ? 1 : .55)))),
+                        Text('${months[i].month}/${months[i].year % 100}',
+                            style: const TextStyle(fontSize: 12))
+                      ])))
+          ])
+        ]));
+  }
+
   Widget _statBox(IconData icon, String label, String value,
           {VoidCallback? onTap}) =>
       SizedBox(
-        width: 250,
+        width: MediaQuery.sizeOf(context).width.clamp(0, 440).toDouble() * .90,
         child: Material(
           color: AppColors.panel(context, panel),
           borderRadius: BorderRadius.circular(22),
@@ -193,25 +294,38 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             onTap: onTap,
             borderRadius: BorderRadius.circular(22),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
               child: Row(
                 children: [
-                  Icon(icon,
-                      color: AppColors.accent(context, purple), size: 28),
+                  CircleAvatar(
+                      backgroundColor: AppColors.accent(context, purple)
+                          .withValues(alpha: .12),
+                      child:
+                          Icon(icon, color: AppColors.accent(context, purple))),
                   const SizedBox(width: 12),
                   Expanded(
-                      child: AppText(label,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'sans-serif',
-                          ))),
-                  AppText(value,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: 'sans-serif',
-                      )),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        AppText(label,
+                            style: TextStyle(
+                                fontSize: 16,
+                                color: AppColors.muted(context),
+                                fontFamily: accountFont,
+                                fontWeight: FontWeight.normal)),
+                        const SizedBox(height: 3),
+                        AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 350),
+                            child: Text(value,
+                                key: ValueKey(value),
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(
+                                    fontSize: 22,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.normal,
+                                    fontFamily: accountFont,
+                                    color: AppColors.ink(context)))),
+                      ])),
                   if (onTap != null) ...[
                     const SizedBox(width: 6),
                     Icon(Icons.chevron_right,
@@ -225,7 +339,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
 
   Widget _managementButtons(BuildContext context) => Container(
-        width: 250,
+        width: MediaQuery.sizeOf(context).width.clamp(0, 440).toDouble() * .90,
         padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
         decoration: BoxDecoration(
             color: AppColors.panel(context, panel),
@@ -233,9 +347,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _dashboardButton('Manage Users',
-                () => Navigator.pushNamed(context, '/adminUsers')),
-            const SizedBox(height: 16),
+            _dashboardButton(
+                'Recent activity',
+                () => Navigator.push(context,
+                    accountRoute(builder: (_) => AdminActivityScreen(db)))),
+            const SizedBox(height: 10),
             _dashboardButton('Manage System',
                 () => Navigator.pushNamed(context, '/adminSystem')),
           ],
@@ -260,8 +376,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     style: TextStyle(
                       color: AppColors.ink(context),
                       fontSize: 16,
-                      fontFamily: 'sans-serif',
-                      fontWeight: FontWeight.bold,
+                      fontFamily: accountFont,
+                      fontWeight: FontWeight.normal,
                     ))),
             const SizedBox(width: 8),
             const Icon(Icons.arrow_forward_ios, color: Colors.grey, size: 28),
@@ -290,7 +406,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     borderRadius: BorderRadius.circular(18)),
               ),
               child: const AppText('Logout',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+                  style: TextStyle(fontWeight: FontWeight.normal)),
             ),
           ),
         ),

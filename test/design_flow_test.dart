@@ -258,7 +258,7 @@ void main() {
     expect(woman, contains('separate visible sirwal'));
     expect(woman, contains('lihaf on the head'));
     expect(omaniReferencePaths(false, const {}), isEmpty);
-    expect(omaniReferencePaths(true, const {}), ['images/omani_male_worn.jpg']);
+    expect(omaniReferencePaths(true, const {}), ['images/omani_kumma_worn_user.png']);
   });
 
   testWidgets('graduation keeps the dress under the cap and gown',

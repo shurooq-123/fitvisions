@@ -1,3 +1,4 @@
+import 'recent_records.dart';
 import 'password_policy.dart';
 import 'dart:async';
 
@@ -114,7 +115,10 @@ class AuthRepository {
     await _ensureNewProfile(user.uid);
     await user.updatePassword(password).timeout(const Duration(seconds: 20));
     try {
-      await firestore.collection('users').doc(user.uid).set({
+      final batch = firestore.batch();
+      final profile = firestore.collection('users').doc(user.uid);
+      RecentRecords.add((r, d) => batch.set(r, d), profile, user.uid);
+      batch.set(profile, {
         'uid': user.uid,
         'firstName': firstName.trim(),
         'lastName': lastName.trim(),
@@ -123,7 +127,8 @@ class AuthRepository {
         'role': 'user',
         'requiresEmailVerification': true,
         'createdAt': FieldValue.serverTimestamp(),
-      }).timeout(const Duration(seconds: 20));
+      });
+      await batch.commit().timeout(const Duration(seconds: 20));
     } catch (_) {
       throw const AccountSetupException(
           'Could not confirm that your profile was saved. Try again. If you already have an account, use Login.');

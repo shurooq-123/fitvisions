@@ -1,3 +1,5 @@
+import 'package:firebase_core/firebase_core.dart';
+import '../services/avatar_resize.dart';
 import '../services/omani_outfit.dart';
 import '../services/design_mannequin.dart';
 import '../services/avatar_generation_navigation.dart';
@@ -49,9 +51,11 @@ class AiGenerationScreen extends StatefulWidget {
       this.autoGenerate = false,
       this.compactDesignResult = false,
       this.initialOutput,
+      this.sourceHistoryId,
       this.openHistoryEditor = false,
       this.geometryOnly = false,
       this.measuredBodyReference = false});
+  final String? sourceHistoryId;
   final bool openHistoryEditor;
   final Uint8List? initialOutput;
   final bool geometryOnly;
@@ -101,13 +105,19 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
   String? error;
   String? pendingHistoryId, pendingHistoryTitle;
   Uint8List? pendingHistoryImage;
+  Map<String, dynamic>? pendingProfile, pendingEdit;
+  String? sourceHistoryId;
+
   Future<void> retryHistory() async {
     if (pendingHistoryImage == null || busy) return;
     update(() => busy = true);
     try {
       await AppDataService.saveGeneration(pendingHistoryTitle!,
           pendingHistoryImage!, widget.avatar ? 'avatar' : 'clothes',
-          recordId: pendingHistoryId, editData: historyEditData);
+          recordId: pendingHistoryId,
+          editData: pendingEdit,
+          profileMeasurements: pendingProfile);
+      sourceHistoryId = pendingHistoryId;
       if (mounted)
         update(() {
           pendingHistoryImage = null;
@@ -153,7 +163,10 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
   @override
   void initState() {
     super.initState();
+    sourceHistoryId = widget.sourceHistoryId;
     output = widget.initialOutput;
+    if (output != null) resultMeasurements = Map.of(widget.measurements);
+    lastClothing = widget.clothingPhoto;
     if (widget.generator == null && !hasMeasuredPreview) loadSubscription();
     clothingPhoto = widget.clothingPhoto;
     garmentCut = widget.garmentType ??
@@ -182,12 +195,6 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     }
   }
 
-  Map<String, dynamic> get historyEditData => {
-        'measurements': currentMeasurements,
-        'gender': widget.avatarGender?.name ?? '',
-        'prompt': widget.prompt,
-        'outfitDetails': widget.outfitDetails,
-      };
   void update(VoidCallback change) {
     setState(change);
     actionUpdates.value++;
@@ -378,6 +385,17 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     if (selected != null && mounted) {
       final edited = await editPhoto(context, selected.path);
       if (edited == null || !mounted) return;
+      if (widget.generator == null) {
+        try {
+          await AppDataService.saveImage(edited, 'cloth');
+        } catch (_) {
+          if (mounted)
+            update(() => error =
+                'Could not save the image. Check your connection and storage setup.');
+          return;
+        }
+        if (!mounted) return;
+      }
       update(() {
         clothingPhoto = edited;
         structureChanged = true;
@@ -397,6 +415,11 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       return;
     }
     final measurements = currentMeasurements;
+    final before = Map<String, String>.of(resultMeasurements);
+    final requestedChanges = editInstructions;
+    final owner = widget.generator == null && Firebase.apps.isNotEmpty
+        ? AppDataService.uid
+        : null;
     if (measures.isNotEmpty && !validAvatarMeasurements(measurements)) {
       update(() => error = measurements.entries
           .where((e) => measurementError(e.key, e.value) != null)
@@ -455,12 +478,25 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
             widget.avatarGender!, checkedCategory ?? 'unknown');
         if (mismatch != null) throw Exception(mismatch);
       }
-      final result = hasMeasuredPreview
-          ? await generateCloudAvatar(measurements, edit: edit)
-          : await generateImage(measurements, edit: edit);
+      final refitting = edit &&
+          widget.avatar &&
+          output != null &&
+          clothingPhoto == lastClothing &&
+          completeBodyMeasurements(measurements);
+      final result = refitting
+          ? await refitAvatar(measurements)
+          : hasMeasuredPreview
+              ? await generateCloudAvatar(measurements, edit: edit)
+              : await generateImage(measurements, edit: edit);
       if (!mounted) return;
       update(() {
+        if (!refitting ||
+            editInstructions.isNotEmpty ||
+            mapEquals(measurements, resultMeasurements)) {
+          resizeSource = null;
+        }
         output = result;
+        lastClothing = clothingPhoto;
         resultRevision++;
         resultMeasurements = measurements;
         avatarViews.clear();
@@ -469,6 +505,42 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       });
       if (widget.generator == null) {
         try {
+          if (owner == null || owner != AppDataService.uid)
+            throw StateError('Session changed');
+          pendingEdit = {
+            'measurements': Map<String, String>.of(measurements),
+            'gender': widget.avatarGender?.name ?? '',
+            'prompt': widget.prompt,
+            'outfitDetails': {
+              'description': widget.outfitDetails,
+              'action': edit ? 'edit' : 'generate',
+              if (edit && sourceHistoryId != null)
+                'sourceHistoryId': sourceHistoryId,
+              if (edit && before.isNotEmpty) 'previousMeasurements': before,
+              if (edit && requestedChanges.isNotEmpty)
+                'changes': requestedChanges,
+              if (widget.size != null) 'size': widget.size,
+            }
+          };
+          pendingProfile = widget.avatar &&
+                  completeBodyMeasurements(measurements) &&
+                  (!edit || !mapEquals(before, measurements))
+              ? {
+                  for (final entry in const {
+                    'Height': 'height',
+                    'Chest': 'chest',
+                    'Waist': 'waist',
+                    'Hips': 'hip',
+                    'Shoulders': 'shoulders',
+                    'Weight': 'weight'
+                  }.entries)
+                    if (measurements.containsKey(entry.key))
+                      entry.value: measurements[entry.key],
+                  if (before.containsKey('Shoulders') &&
+                      !measurements.containsKey('Shoulders'))
+                    'shoulders': null,
+                }
+              : null;
           final preferences = widget.prompt.contains('Design preferences:')
               ? widget.prompt.split('Design preferences:').last
               : '';
@@ -480,7 +552,10 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
           pendingHistoryImage = result;
           await AppDataService.saveGeneration(
               description, result, widget.avatar ? 'avatar' : 'clothes',
-              recordId: pendingHistoryId, editData: historyEditData);
+              recordId: pendingHistoryId,
+              editData: pendingEdit,
+              profileMeasurements: pendingProfile);
+          sourceHistoryId = pendingHistoryId;
           pendingHistoryImage = null;
         } catch (_) {
           if (mounted) {
@@ -489,23 +564,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
           }
         }
       }
-      if (structureChanged && widget.avatar && widget.generator == null) {
-        await AppDataService.saveOrUpdateMeasurements(measurements: {
-          'measurementType': clothingPhoto == null
-              ? 'bodyOnly'
-              : widget.personalPhoto == null
-                  ? 'clothOnly'
-                  : 'personalAndCloth',
-          'height': measurements['Height'],
-          if (!hasMeasuredPreview) 'weight': measurements['Weight'],
-          'chest': measurements['Chest'],
-          'waist': measurements['Waist'],
-          'hip': measurements['Hips'],
-          'shoulders': measurements['Shoulders'],
-          'clothImagePath': clothingPhoto,
-          'personalImagePath': widget.personalPhoto,
-        });
-      }
+      if (widget.avatar) colourChanges.clear();
       structureChanged = false;
     } catch (e) {
       if (mounted) {
@@ -574,12 +633,45 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       changes: edit ? editInstructions : '',
     );
     return generator(
-        '$prompt ${clothingBytes != null && gender == AvatarGender.female ? tryOnAccessoryInstructions('${widget.outfitDetails} ${clothingTemplates[clothingPhoto] ?? garmentCut?.name ?? 'uploaded outfit'}') : ""}',
+        '$prompt ${widget.outfitDetails} ${clothingBytes != null && gender == AvatarGender.female ? tryOnAccessoryInstructions('${widget.outfitDetails} ${clothingTemplates[clothingPhoto] ?? garmentCut?.name ?? 'uploaded outfit'}') : ""}',
         [
           body,
           if (clothingBytes != null) clothingBytes,
           if (portraitBytes != null) portraitBytes
         ]);
+  }
+
+  String? lastClothing;
+  Uint8List? resizeSource;
+  Map<String, String> resizeSourceMeasurements = const {};
+
+  Future<Uint8List> refitAvatar(Map<String, String> values) async {
+    final reshape = !mapEquals(values, resultMeasurements);
+    if (reshape &&
+        editInstructions.isEmpty &&
+        completeBodyMeasurements(resultMeasurements)) {
+      // Always resize the last generated image to avoid compounding distortions.
+      if (resizeSource == null) {
+        resizeSource = output!;
+        resizeSourceMeasurements = Map.of(resultMeasurements);
+      }
+      if (mapEquals(values, resizeSourceMeasurements)) return resizeSource!;
+      return resizeDressedAvatar(
+          resizeSource!, resizeSourceMeasurements, values);
+    }
+    final refs = <Uint8List>[output!];
+    if (reshape) {
+      refs.add(await renderBodyReferenceSheet(
+          MeasurementAvatar(values,
+              garment: AvatarGarment.separates, gender: widget.avatarGender),
+          includeLabels: false));
+    }
+    final portrait = widget.personalPhoto;
+    if (portrait != null) refs.add(await imageReference(portrait));
+    return (widget.generator ?? AiGenerationService.generate)(
+        avatarRefitPrompt(resultMeasurements, values, reshape, editInstructions,
+            portrait != null),
+        refs);
   }
 
   void rotateAvatar(int step) {
@@ -611,7 +703,11 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       final image = await (widget.generator ?? AiGenerationService.generate)(
         cloudAvatarAnglePrompt(angle,
             hasPortrait: widget.personalPhoto != null),
-        [front],
+        [
+          front,
+          if (widget.personalPhoto != null)
+            await imageReference(widget.personalPhoto!)
+        ],
       );
       if (!mounted) return;
       update(() {

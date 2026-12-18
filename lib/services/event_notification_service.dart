@@ -1,3 +1,4 @@
+import 'recent_records.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -26,7 +27,9 @@ class EventNotificationService {
       final entry = jsonEncode({'uid': uid, 'kind': kind, 'id': id});
       if (!pending.contains(entry)) {
         await prefs.setStringList(key, [...pending, entry]);
-        NotificationService.showBanner(message);
+        NotificationService.showBanner(message,
+            notificationId:
+                '${kind == "generation" ? "generated" : "payment"}_$id');
       }
       unawaited(flush());
     } catch (_) {
@@ -63,6 +66,13 @@ class EventNotificationService {
             await request.close().timeout(const Duration(seconds: 25));
         await response.drain<void>().timeout(const Duration(seconds: 10));
         if (response.statusCode == 200) {
+          final noticeId =
+              "${event['kind'] == 'generation' ? 'generated' : 'payment'}_${event['id']}";
+          unawaited(RecentRecords.linkNotice(user.uid, noticeId)
+              .catchError((Object e) {
+            debugPrint(
+                'Notification index already exists or could not be confirmed.');
+          }));
           final remaining = prefs.getStringList(key) ?? [];
           remaining.remove(item);
           await prefs.setStringList(key, remaining);

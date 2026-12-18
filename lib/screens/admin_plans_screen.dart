@@ -1,9 +1,18 @@
+import '../services/recent_records.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:convert';
 import '../widgets/fashion_backdrop.dart';
 import '../services/app_language.dart';
 import '../constants/app_colors.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'admin_dashboard_screen.dart';
+
+String planKey(String name) => name
+    .trim()
+    .toLowerCase()
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .replaceAll(RegExp(r'[ـً-ْ]'), '');
 
 class AdminPlansScreen extends StatefulWidget {
   const AdminPlansScreen({super.key, this.firestore});
@@ -105,27 +114,50 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
         'updatedAt': FieldValue.serverTimestamp(),
       };
 
-      if (editingId == null) {
-        await (widget.firestore ?? FirebaseFirestore.instance)
-            .collection('plans')
-            .add({
-          ...data,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-
-        showMessage('Plan added successfully');
-      } else {
-        final db = widget.firestore ?? FirebaseFirestore.instance;
-        final batch = db.batch();
-        // Publish a new catalogue entry; purchased subscription snapshots stay intact.
-        batch.set(db.collection('plans').doc(),
-            {...data, 'createdAt': FieldValue.serverTimestamp()});
-        batch.delete(db.collection('plans').doc(editingId));
-        await batch.commit();
-
-        showMessage('Plan updated successfully');
+      final db = widget.firestore ?? FirebaseFirestore.instance;
+      final plans = db.collection('plans');
+      final key = planKey(data['name'] as String);
+      if (key.isEmpty || key.length > 100) {
+        showMessage('Enter a valid plan name');
+        return;
       }
-
+      final previous = editingId;
+      final catalogue =
+          await plans.get(const GetOptions(source: Source.server));
+      if (catalogue.docs.any((doc) =>
+          doc.id != previous &&
+          planKey(doc.data()['name']?.toString() ?? '') == key)) {
+        if (mounted) showMessage('This plan already exists');
+        return;
+      }
+      // A shared document ID serializes concurrent attempts to create the same name.
+      final target = plans.doc('name_${base64Url.encode(utf8.encode(key))}');
+      final saved = await db.runTransaction<bool>((tx) async {
+        final existing = await tx.get(target);
+        if (existing.exists && previous != target.id) return false;
+        if (previous != null && !(await tx.get(plans.doc(previous))).exists)
+          return false;
+        if (widget.firestore == null) {
+          RecentRecords.add((r, d) => tx.set(r, d), target,
+              FirebaseAuth.instance.currentUser!.uid);
+        }
+        tx.set(target, {
+          ...data,
+          'createdAt':
+              existing.data()?['createdAt'] ?? FieldValue.serverTimestamp()
+        });
+        if (previous != null && previous != target.id)
+          tx.delete(plans.doc(previous));
+        return true;
+      });
+      if (!mounted) return;
+      if (!saved) {
+        showMessage('This plan already exists');
+        return;
+      }
+      showMessage(previous == null
+          ? 'Plan added successfully'
+          : 'Plan updated successfully');
       clearForm();
     } catch (e) {
       showMessage(e.toString());
@@ -406,8 +438,8 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
                 child: AppText(
                   name,
                   style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 20,
+                    fontWeight: FontWeight.normal,
                   ),
                 ),
               ),
@@ -432,13 +464,13 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
             '$price OMR / $duration',
             style: const TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.bold,
+              fontWeight: FontWeight.normal,
             ),
           ),
           const SizedBox(height: 8),
           AppText(
             features,
-            style: const TextStyle(fontSize: 13),
+            style: const TextStyle(fontSize: 15, height: 1.35),
           ),
         ],
       ),

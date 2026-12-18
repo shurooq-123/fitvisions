@@ -50,8 +50,15 @@ void main() {
       await state.generate(edit: true);
     });
     await tester.pump();
-    expect(sent, contains('85'));
-    expect(references, 1);
-    expect(sent, contains('Preserve the garment design'));
+    expect(sent, isNull);
+    expect(references, 0);
+    expect(state.resultMeasurements['Waist'], '85');
+    expect(state.resizeSource, same(bytes));
+    state.measures['Waist'].text = '75';
+    state.editMeasurement('Waist', '75');
+    await tester.runAsync(() async {
+      await state.generate(edit: true);
+    });
+    expect(state.output, same(bytes));
   });
 }
