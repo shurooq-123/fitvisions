@@ -281,9 +281,6 @@ class _PersonalClothMeasurementScreenState
                   ),
                 ),
               ),
-              const AppText(
-                  'Selected photos are saved privately in Firebase. Maximum 8.4 MB per photo.',
-                  textAlign: TextAlign.center),
               const SizedBox(height: 10),
               photoBox('Clothing image', clothImage, pickClothImage),
               if (secondClothImage != null)

@@ -56,6 +56,8 @@ String cloudMeasuredAvatarPrompt(
   final hips = double.parse(measurements['Hips']!);
   final shoulder = measurements['Shoulders'];
   final build = regionalShape(measurements) +
+      'Match sleeves, upper arms and hands to upper build, thighs and calves to hips. Show belly projection and seat through natural fabric drape. ' +
+      (hasPortrait ? '' : 'Reflect overall fullness in neck and cheeks. ') +
       switch (waist) {
         >= 122 =>
           'A distinctly very full build with a large abdomen, with independently measured chest, shoulders and hips, matching the reference silhouette.',

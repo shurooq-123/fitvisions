@@ -465,7 +465,6 @@ const arabic = <String, String>{
   "Dressed 3D avatar": "أفتار ثلاثي الأبعاد بالملابس",
   "Sample avatar": "أفتار تجريبي",
   "Choose a photo up to 8.4 MB.": "\u0627\u062e\u062a\u0627\u0631\u064a \u0635\u0648\u0631\u0629 \u0628\u062d\u062c\u0645 8.4 \u0645\u064a\u062c\u0627\u0628\u0627\u064a\u062a \u0623\u0648 \u0623\u0642\u0644.",
-  "Selected photos are saved privately in Firebase. Maximum 8.4 MB per photo.": "\u062a\u064f\u062d\u0641\u0638 \u0627\u0644\u0635\u0648\u0631 \u0627\u0644\u0645\u062e\u062a\u0627\u0631\u0629 \u0641\u064a Firebase \u0628\u0634\u0643\u0644 \u062e\u0627\u0635\u060c \u0628\u062d\u062f \u0623\u0642\u0635\u0649 8.4 \u0645\u064a\u062c\u0627\u0628\u0627\u064a\u062a \u0644\u0643\u0644 \u0635\u0648\u0631\u0629.",
   "Original image": "\u0627\u0644\u0635\u0648\u0631\u0629 \u0627\u0644\u0623\u0635\u0644\u064a\u0629",
   "Saved preview": "معاينة محفوظة",
   "3D-style avatar image. Body measurements and fit are not guaranteed.":

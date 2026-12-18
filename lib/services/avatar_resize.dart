@@ -4,8 +4,9 @@ import 'dart:ui' as ui;
 
 // Preserve the original textile pixels for measurement-only edits.
 // This is a front-view approximation, not a physical garment simulation.
-Future<Uint8List> resizeDressedAvatar(Uint8List source,
-    Map<String, String> before, Map<String, String> after) async {
+Future<Uint8List> resizeDressedAvatar(
+    Uint8List source, Map<String, String> before, Map<String, String> after,
+    {bool calibrate = false, bool preserveFace = false}) async {
   final codec = await ui.instantiateImageCodec(source);
   final image = (await codec.getNextFrame()).image;
   codec.dispose();
@@ -15,6 +16,7 @@ Future<Uint8List> resizeDressedAvatar(Uint8List source,
         .buffer
         .asUint8List();
     // Estimate the crown, ground line and shoulder level from the studio backdrop.
+    final centers = List.filled(h, 0.0);
     int span(int y) {
       final row = y * w * 4;
       int left = w, right = 0;
@@ -32,6 +34,7 @@ Future<Uint8List> resizeDressedAvatar(Uint8List source,
           right = x;
         }
       }
+      centers[y] = (left + right) / 2;
       return math.max(0, right - left);
     }
 
@@ -39,6 +42,7 @@ Future<Uint8List> resizeDressedAvatar(Uint8List source,
     int top = widths.indexWhere((x) => x > w * .045);
     int bottom = widths.lastIndexWhere((x) => x > w * .045);
     if (top < 0 || bottom - top < h * .4) {
+      if (calibrate) return source;
       top = 0;
       bottom = h - 1;
     }
@@ -60,17 +64,63 @@ Future<Uint8List> resizeDressedAvatar(Uint8List source,
     }
 
     final sy = ratio('Height').clamp(.68, 1.45);
-    double scale(String key) =>
-        math.pow(ratio(key), .55).toDouble().clamp(.65, 1.58);
-    final hip = scale('Hips');
+    // For a new render only, estimate a conservative minimum silhouette
+    // including relaxed arms. Never shrink loose clothes to this minimum.
+    final height = double.tryParse(after['Height'] ?? '') ?? 0;
+    double value(String key) => double.tryParse(after[key] ?? '') ?? 0;
+    int at(double t) => top + (length * t).round();
+    double median(double t) {
+      final rows = widths.sublist(at(t - .015), at(t + .015) + 1)..sort();
+      return rows[rows.length ~/ 2].toDouble();
+    }
+
+    if (calibrate &&
+        (height <= 0 ||
+            cropped ||
+            head < length * .06 ||
+            head > length * .19 ||
+            shoulder < top + length * .13 ||
+            [.27, .405, .52, .62, .78].any((t) =>
+                (centers[at(t)] - w / 2).abs() > w * .065 ||
+                median(t) < length * .09 ||
+                median(t) > length * .55))) return source;
+    double scale(String key, double t, double factor) {
+      if (!calibrate)
+        return math.pow(ratio(key), .9).toDouble().clamp(.62, 1.7);
+      final gain = value(key) * factor * length / (height * median(t));
+      if (gain < 1.035) return 1;
+      // Ease into the safety limit so adjacent large sizes stay distinct.
+      if (gain <= 1.5) return gain;
+      return 1.5 + .35 * (1 - math.exp(-(gain - 1.5) / .35));
+    }
+
+    final chest = scale('Chest', .27, .49);
+    final waist = scale('Waist', .405, .53);
+    final hip = scale('Hips', .52, .38);
+    final shoulders = scale('Shoulders', .205, 1.14);
+    final thigh = calibrate ? scale('Hips', .62, .33) : hip;
+    final calf = calibrate ? scale('Hips', .78, .26) : 1 + (hip - 1) * .78;
+    if (calibrate &&
+        [chest, waist, hip, shoulders, thigh, calf].every((v) => v == 1))
+      return source;
+    // Only simultaneous changes suggest a change in overall build.
+    final gains = [chest, waist, hip];
+    final build = (gains.reduce(math.min) - 1).clamp(0.0, .5) +
+        (gains.reduce(math.max) - 1).clamp(-.4, 0.0);
     final knots = <(double, double)>[
       (0, 1),
-      (.135, 1),
-      (.19, scale('Shoulders')),
-      (cropped ? .218 : .27, scale('Chest')),
-      (cropped ? .285 : .405, scale('Waist')),
+      (.08, 1),
+      (.115, preserveFace ? 1 : 1 + build * .16),
+      (.145, preserveFace ? 1 : 1 + build * .22),
+      (.17, 1 + build * .48),
+      (.195, shoulders),
+      (cropped ? .218 : .27, chest),
+      (cropped ? .285 : .405, waist),
       (cropped ? .42 : .49, hip),
-      (.72, 1 + (hip - 1) * .55),
+      (.54, hip),
+      (.62, thigh),
+      (.78, calf),
+      (.88, 1 + (calf - 1) * .7),
       (.96, 1)
     ];
     double widthAt(double t) {
@@ -104,9 +154,8 @@ Future<Uint8List> resizeDressedAvatar(Uint8List source,
       final sx = widthAt((src - top) / unit)
           .clamp(.6, math.max(1.0, w * .96 / math.max(1, widths[row])))
           .toDouble();
-      final radius = w * .115;
-      final shift = radius * (sx - 1);
-      final left = -shift;
+      // Scale the entire row, including sleeves and the outer legs.
+      final left = w * (1 - sx) / 2;
       void strip(double x, double width, double dx, double dw) {
         canvas.drawImageRect(image, ui.Rect.fromLTWH(x, src, width, 1),
             ui.Rect.fromLTWH(dx, y.toDouble(), dw, 1), paint);
@@ -116,10 +165,7 @@ Future<Uint8List> resizeDressedAvatar(Uint8List source,
         strip(0, 1, 0, left + 1);
         strip(w - 1.0, 1, w - left - 1, left + 1);
       }
-      final edge = w / 2 - radius;
-      strip(0, edge, left, edge);
-      strip(edge, 2 * radius, edge - shift, 2 * radius * sx);
-      strip(w - edge, edge, w - edge + shift, edge);
+      strip(0, w.toDouble(), left, w * sx);
     }
     final picture = recorder.endRecording();
     final result = await picture.toImage(w, newHeight);

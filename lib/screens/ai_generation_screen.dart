@@ -513,11 +513,18 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
           output != null &&
           clothingPhoto == lastClothing &&
           completeBodyMeasurements(measurements);
-      final result = refitting
+      var result = refitting
           ? await refitAvatar(measurements)
           : hasMeasuredPreview
               ? await generateCloudAvatar(measurements, edit: edit)
               : await generateImage(measurements, edit: edit);
+      if (widget.avatar &&
+          hasMeasuredPreview &&
+          (!refitting || editInstructions.isNotEmpty) &&
+          completeBodyMeasurements(measurements)) {
+        result = await resizeDressedAvatar(result, measurements, measurements,
+            calibrate: true, preserveFace: widget.personalPhoto != null);
+      }
       if (!mounted) return;
       update(() {
         if (!refitting ||
@@ -692,7 +699,8 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       }
       if (mapEquals(values, resizeSourceMeasurements)) return resizeSource!;
       return resizeDressedAvatar(
-          resizeSource!, resizeSourceMeasurements, values);
+          resizeSource!, resizeSourceMeasurements, values,
+          preserveFace: widget.personalPhoto != null);
     }
     final refs = <Uint8List>[output!];
     if (reshape) {

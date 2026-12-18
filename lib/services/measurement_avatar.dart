@@ -115,7 +115,10 @@ class MeasurementAvatar {
         hips = dimensions['Hips']!;
     final fullness = ((waist - 75) / 47).clamp(0.0, 1.0);
     final abdomenDepth = h * .035 * fullness;
-    final neck = math.min(chest * .36, h * .22);
+    final lower = ((hips - 98) / 48).clamp(0.0, 1.0);
+    final upper = ((chest - 92) / 48).clamp(0.0, 1.0);
+    final overall = math.min(fullness, math.min(lower, upper));
+    final neck = math.min(chest * .36, h * (.22 + .045 * overall));
     final torso = <List<AvatarPoint>>[];
     for (final station in <List<double>>[
       [.44, hips * .7],
@@ -132,13 +135,15 @@ class MeasurementAvatar {
     ]) {
       final y = station[0];
       var r = ring(y * h, station[1],
-          z: y == .59
-              ? abdomenDepth
-              : y == .55 || y == .66
-                  ? abdomenDepth * .5
-                  : 0,
+          z: y == .51
+              ? -h * .016 * lower
+              : y == .59
+                  ? abdomenDepth
+                  : y == .55 || y == .66
+                      ? abdomenDepth * .5
+                      : 0,
           ratio: y == .59
-              ? (depthRatio + .06 + .12 * fullness).clamp(.45, 1).toDouble()
+              ? (depthRatio + .06 + .08 * fullness).clamp(.45, 1).toDouble()
               : depthRatio);
       final shoulders = dimensions['Shoulders'];
       if (station[0] == .80 && shoulders != null) {
@@ -190,7 +195,7 @@ class MeasurementAvatar {
           [.37, .37],
           [.46, .47]
         ])
-          ring(h * s[0], hips * s[1] * (s[0] >= .12 ? 1 + .17 * fullness : 1),
+          ring(h * s[0], hips * s[1] * (s[0] >= .12 ? 1 + .17 * lower : 1),
               x: sign * hipWidth * .48,
               z: s[0] < .045 ? h * .024 : 0,
               ratio: s[0] < .045 ? 1.65 : .88)
@@ -209,7 +214,7 @@ class MeasurementAvatar {
           [.77, .24, 1.01],
           [.80, .09, .91]
         ])
-          ring(h * s[0], chest * s[1],
+          ring(h * s[0], chest * s[1] * (1 + .12 * upper),
               x: sign *
                   shoulder *
                   (dimensions.containsKey('Shoulders') ? s[2] / 1.1 : s[2]),
@@ -247,7 +252,7 @@ class MeasurementAvatar {
         ...bodice,
       ], surface: garmentTop);
     }
-    // Jaw, cheeks, forehead and crown. Shape is independent of the torso size.
+    // Jaw, cheeks, forehead and crown. Estimate cheek fullness while retaining crown height.
     final head = <List<AvatarPoint>>[];
     for (var i = 0; i <= 24; i++) {
       final t = (1 - math.cos(math.pi * i / 24)) / 2;
@@ -257,7 +262,8 @@ class MeasurementAvatar {
       head.add([
         for (final (j, point) in base.indexed)
           AvatarPoint(
-              point.x,
+              point.x *
+                  (1 + .085 * overall * math.exp(-math.pow((t - .32) / .2, 2))),
               point.y,
               point.z +
                   h *
