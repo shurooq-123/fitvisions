@@ -19,29 +19,34 @@ void main() {
     expect(AuthService.isValidPassword('Password!'), isFalse);
     expect(AuthService.isValidPassword('Password1!'), isTrue);
   });
-  test('History retains avatar previews and merges subscriptions newest first',
-      () {
-    final result = mergeHistory([
+  test('Only creations and saved recommendations appear newest first', () {
+    final result = userResults([
+      for (final title in [
+        'Signed in',
+        'Signed out',
+        'Password changed',
+        'Subscription selected: Basic',
+        'Feedback sent',
+        'Payment request submitted (not charged)',
+        'Measurements saved / updated',
+        'personal image uploaded',
+        'تسجيل الدخول'
+      ])
+        {'title': title},
+      {'title': 'Avatar recommendations'},
       {
-        'title': 'Avatar',
         'kind': 'avatar',
         'previewBase64': 'saved',
         'createdAt': Timestamp.fromMillisecondsSinceEpoch(20)
       },
       {
-        'title': 'Subscription selected: Basic',
-        'createdAt': Timestamp.fromMillisecondsSinceEpoch(10)
-      },
-    ], [
-      {
-        'plan': 'Basic',
-        'price': 3,
-        'status': 'selected',
-        'createdAt': Timestamp.fromMillisecondsSinceEpoch(10)
+        'kind': 'clothes',
+        'createdAt': Timestamp.fromMillisecondsSinceEpoch(30)
       },
     ]);
-    expect(result.length, 2);
-    expect(result.last['kind'], 'subscription');
-    expect(result.first['previewBase64'], 'saved');
+    expect(result.length, 3);
+    expect(result.first['kind'], 'clothes');
+    expect(result[1]['previewBase64'], 'saved');
+    expect(result.last['title'], 'Avatar recommendations');
   });
 }

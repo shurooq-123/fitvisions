@@ -89,14 +89,26 @@ class AiGenerationService {
     return data['valid'] == true;
   }
 
-  static Future<String> clothingCategory(Uint8List photo) async {
+  static Future<({String category, bool twoPiece})> inspectClothing(
+      Uint8List photo) async {
     final data =
         await _post('/clothing-category', {'image': await reference(photo)});
-    final category = data['category'];
-    if (!['male', 'female', 'unisex', 'unknown'].contains(category))
-      return 'unknown';
-    return category as String;
+    return clothingInfo(data);
   }
+
+  static ({String category, bool twoPiece}) clothingInfo(
+      Map<String, dynamic> data) {
+    final category = data['category'];
+    return (
+      category: const ['male', 'female', 'unisex'].contains(category)
+          ? category as String
+          : 'unknown',
+      twoPiece: data['twoPiece'] == true
+    );
+  }
+
+  static Future<String> clothingCategory(Uint8List photo) async =>
+      (await inspectClothing(photo)).category;
 
   static Future<String> estimateSkin(Uint8List photo) async {
     final data = await _post('/skin-tone', {'image': await reference(photo)});

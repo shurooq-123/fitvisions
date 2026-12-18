@@ -39,6 +39,9 @@ class AiGenerationScreen extends StatefulWidget {
       this.measurements = const {},
       this.measurementsInInches = false,
       this.clothingPhoto,
+      this.secondClothingPhoto,
+      this.clothingRefs = const [],
+      this.twoPiece = false,
       this.garmentType,
       this.avatarGender,
       this.personalPhoto,
@@ -64,6 +67,9 @@ class AiGenerationScreen extends StatefulWidget {
   final bool compactDesignResult;
   final String title, prompt;
   final String outfitDetails;
+  final String? secondClothingPhoto;
+  final List<String> clothingRefs;
+  final bool twoPiece;
   final List<String> photos;
   final DressReference? dressReference;
   final bool avatar;
@@ -132,7 +138,11 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     }
   }
 
-  static const colourTarget = 'Main garment';
+  late bool separateColours =
+      widget.twoPiece || widget.secondClothingPhoto != null;
+  late String? secondPhoto = widget.secondClothingPhoto;
+  late List<String> originalRefs = widget.clothingRefs;
+  String? checkedSecond;
   final colourChanges = <String, String>{};
   static const palette = <String, Color>{
     'White': Colors.white,
@@ -398,6 +408,10 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       }
       update(() {
         clothingPhoto = edited;
+        secondPhoto = null;
+        originalRefs = [];
+        separateColours = false;
+        colourChanges.clear();
         structureChanged = true;
       });
     }
@@ -469,14 +483,30 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
           clothingPhoto != null &&
           widget.avatarGender != null) {
         if (checkedClothing != clothingPhoto || checkedCategory == 'unknown') {
-          checkedCategory = await (widget.clothingClassifier ??
-              AiGenerationService
-                  .clothingCategory)(await imageReference(clothingPhoto!));
+          final photo = await imageReference(clothingPhoto!);
+          if (widget.clothingClassifier != null) {
+            checkedCategory = await widget.clothingClassifier!(photo);
+          } else {
+            final info = await AiGenerationService.inspectClothing(photo);
+            checkedCategory = info.category;
+            if (info.twoPiece && colourChanges.isEmpty) separateColours = true;
+          }
           checkedClothing = clothingPhoto;
         }
         final mismatch = clothingMismatch(
             widget.avatarGender!, checkedCategory ?? 'unknown');
         if (mismatch != null) throw Exception(mismatch);
+      }
+      if (secondPhoto != null &&
+          checkedSecond != secondPhoto &&
+          widget.avatarGender != null &&
+          (widget.generator == null || widget.clothingClassifier != null)) {
+        final category = await (widget.clothingClassifier ??
+            AiGenerationService
+                .clothingCategory)(await imageReference(secondPhoto!));
+        final mismatch = clothingMismatch(widget.avatarGender!, category);
+        if (mismatch != null) throw Exception(mismatch);
+        if (category != 'unknown') checkedSecond = secondPhoto;
       }
       final refitting = edit &&
           widget.avatar &&
@@ -513,6 +543,9 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
             'prompt': widget.prompt,
             'outfitDetails': {
               'description': widget.outfitDetails,
+              'twoPiece': separateColours,
+              if (originalRefs.isNotEmpty) 'clothingRefs': originalRefs,
+              if (colourChanges.isNotEmpty) 'colours': Map.of(colourChanges),
               'action': edit ? 'edit' : 'generate',
               if (edit && sourceHistoryId != null)
                 'sourceHistoryId': sourceHistoryId,
@@ -627,6 +660,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       measurements,
       garment: garmentCut,
       hasClothing: clothingBytes != null,
+      secondPiece: secondPhoto != null,
       hasPortrait: portrait != null,
       gender: gender,
       size: widget.size,
@@ -637,6 +671,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
         [
           body,
           if (clothingBytes != null) clothingBytes,
+          if (secondPhoto != null) await imageReference(secondPhoto!),
           if (portraitBytes != null) portraitBytes
         ]);
   }
@@ -1011,28 +1046,46 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
           const AppText(
               'Choose a colour, then tap Apply changes. AI colour matching is approximate.',
               textAlign: TextAlign.center),
-        Wrap(
-            spacing: 8,
-            children: palette.entries
-                .map((colour) => ChoiceChip(
-                    avatar:
-                        CircleAvatar(backgroundColor: colour.value, radius: 9),
-                    label: AppText(colour.key),
-                    selected: colourChanges[colourTarget] == colour.key,
-                    onSelected: busy
-                        ? null
-                        : (selected) => update(() {
-                              if (selected) {
-                                colourChanges[colourTarget] = colour.key;
-                              } else {
-                                colourChanges.remove(colourTarget);
-                              }
-                            })))
-                .toList()),
+        if (secondPhoto == null && !widget.twoPiece)
+          CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const AppText('Two separate pieces'),
+              value: separateColours,
+              onChanged: busy
+                  ? null
+                  : (value) => update(() {
+                        separateColours = value ?? false;
+                        colourChanges.clear();
+                      })),
+        for (final colourTarget in separateColours
+            ? const ['Top', 'Bottoms']
+            : const ['Main garment']) ...[
+          if (separateColours)
+            AppText(colourTarget,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+          Wrap(
+              spacing: 8,
+              children: palette.entries
+                  .map((colour) => ChoiceChip(
+                      avatar: CircleAvatar(
+                          backgroundColor: colour.value, radius: 9),
+                      label: AppText(colour.key),
+                      selected: colourChanges[colourTarget] == colour.key,
+                      onSelected: busy
+                          ? null
+                          : (selected) => update(() {
+                                if (selected) {
+                                  colourChanges[colourTarget] = colour.key;
+                                } else {
+                                  colourChanges.remove(colourTarget);
+                                }
+                              })))
+                  .toList()),
+        ],
         if (colourChanges.isNotEmpty) ...[
           AppText(
               colourChanges.entries
-                  .map((e) => '${e.key}: ${e.value}')
+                  .map((e) => '${tr(e.key)}: ${tr(e.value)}')
                   .join(' • '),
               textAlign: TextAlign.center),
           TextButton(

@@ -86,8 +86,9 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     }
 
     final price = double.tryParse(priceController.text.trim());
-    final duration = RegExp(r'^(\d+)\s*months?$', caseSensitive: false)
-        .firstMatch(durationController.text.trim());
+    final duration =
+        RegExp(r'^(\d+)\s*(?:months?|شهر|أشهر|اشهر)$', caseSensitive: false)
+            .firstMatch(durationController.text.trim());
     if (price == null ||
         !price.isFinite ||
         price <= 0 ||
@@ -109,7 +110,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
         'name': nameController.text.trim(),
         'price': price,
         'durationMonths': int.parse(duration[1]!),
-        'duration': durationController.text.trim(),
+        'duration': '${duration[1]} ${duration[1] == "1" ? "Month" : "Months"}',
         'features': featuresController.text.trim(),
         'updatedAt': FieldValue.serverTimestamp(),
       };

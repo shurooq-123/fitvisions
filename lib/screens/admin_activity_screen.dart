@@ -5,7 +5,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/app_language.dart';
 import '../services/notification_service.dart';
-import '../widgets/history_preview.dart';
 import '../widgets/feedback_message.dart';
 
 typedef ActivityDoc = QueryDocumentSnapshot<Map<String, dynamic>>;
@@ -24,7 +23,7 @@ class _AdminFeedbackBellState extends State<AdminFeedbackBell> {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subscription;
   String get key => 'admin.feedback.read.${widget.uid}';
   int unread = 0;
-  bool failed = false;
+  bool viewing = false;
   @override
   void initState() {
     super.initState();
@@ -45,25 +44,51 @@ class _AdminFeedbackBellState extends State<AdminFeedbackBell> {
       final fresh = known == null ? <String>{} : ids.difference(known!);
       setState(() {
         known = ids;
+        if (viewing) read.addAll(ids);
         unread = ids.difference(read).length;
       });
-      if (fresh.isNotEmpty) {
+      if (viewing) {
+        persistRead();
+      } else if (fresh.isNotEmpty) {
         final item = snapshot.docs.firstWhere((d) => fresh.contains(d.id));
         NotificationService.showBanner(tr('Received feedback'), onTap: () {
           if (mounted) open(item);
         });
       }
     }, onError: (Object e) {
-      if (mounted) setState(() => failed = true);
+      if (mounted) setState(() => unread = 0);
     });
+  }
+
+  Future<void> persistRead() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+        key, {...?prefs.getStringList(key), ...read}.toList());
+  }
+
+  Future<void> showInbox() async {
+    setState(() {
+      viewing = true;
+      if (known != null) read.addAll(known!);
+      unread = 0;
+    });
+    unawaited(persistRead());
+    try {
+      await Navigator.push(
+          context,
+          accountRoute(
+              builder: (_) => AdminActivityScreen(widget.db,
+                  openFeedback: open, read: read)));
+    } finally {
+      viewing = false;
+    }
   }
 
   void open(ActivityDoc doc) {
     if (!mounted) return;
     if (read.add(doc.id)) {
       setState(() => unread = known?.difference(read).length ?? 0);
-      SharedPreferences.getInstance()
-          .then((prefs) => prefs.setStringList(key, read.toList()));
+      unawaited(persistRead());
     }
     Navigator.push(
         context,
@@ -85,21 +110,17 @@ class _AdminFeedbackBellState extends State<AdminFeedbackBell> {
   Widget build(BuildContext context) => IconButton(
       tooltip: tr('Notifications'),
       icon: Badge(
-          isLabelVisible: unread > 0 || failed,
-          label: Text(failed ? '!' : '$unread'),
+          isLabelVisible: unread > 0,
+          label: Text('$unread'),
           child: const Icon(Icons.notifications_outlined)),
-      onPressed: () => Navigator.push(
-          context,
-          accountRoute(
-              builder: (_) => AdminActivityScreen(widget.db,
-                  openFeedback: open, read: read))));
+      onPressed: showInbox);
 }
 
 class AdminActivityScreen extends StatefulWidget {
   const AdminActivityScreen(this.db,
-      {this.openFeedback, this.read = const {}, super.key});
+      {required this.openFeedback, this.read = const {}, super.key});
   final FirebaseFirestore db;
-  final void Function(ActivityDoc)? openFeedback;
+  final void Function(ActivityDoc) openFeedback;
   final Set<String> read;
   @override
   State<AdminActivityScreen> createState() => _AdminActivityScreenState();
@@ -107,9 +128,8 @@ class AdminActivityScreen extends StatefulWidget {
 
 class _AdminActivityScreenState extends State<AdminActivityScreen> {
   int limit = 25;
-  bool get feedback => widget.openFeedback != null;
   Stream<QuerySnapshot<Map<String, dynamic>>> load() => widget.db
-      .collection(feedback ? 'feedback' : 'history')
+      .collection('feedback')
       .orderBy('createdAt', descending: true)
       .limit(limit)
       .snapshots();
@@ -118,8 +138,7 @@ class _AdminActivityScreenState extends State<AdminActivityScreen> {
   Widget build(BuildContext context) {
     AppLanguage.watch(context);
     return Scaffold(
-        appBar: AppBar(
-            title: AppText(feedback ? 'Notifications' : 'Recent activity')),
+        appBar: AppBar(title: const AppText('Notifications')),
         body: SafeArea(
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: feed,
@@ -130,9 +149,7 @@ class _AdminActivityScreenState extends State<AdminActivityScreen> {
                     return const Center(child: CircularProgressIndicator());
                   final docs = snap.data!.docs;
                   if (docs.isEmpty)
-                    return Center(
-                        child: AppText(
-                            feedback ? 'No feedback yet' : 'No history yet'));
+                    return Center(child: AppText('No feedback yet'));
                   return ListView.builder(
                       padding: const EdgeInsets.all(12),
                       itemCount: docs.length + (docs.length == limit ? 1 : 0),
@@ -147,23 +164,14 @@ class _AdminActivityScreenState extends State<AdminActivityScreen> {
                         final doc = docs[i], d = doc.data();
                         final time =
                             (d['createdAt'] as Timestamp?)?.toDate().toLocal();
-                        final unread =
-                            feedback && !widget.read.contains(doc.id);
+                        final unread = !widget.read.contains(doc.id);
                         return Card(
                             key: ValueKey(doc.id),
                             child: ListTile(
-                                leading: feedback
-                                    ? Icon(unread
-                                        ? Icons.mark_email_unread_outlined
-                                        : Icons.mark_email_read_outlined)
-                                    : SizedBox(
-                                        width: 42,
-                                        height: 48,
-                                        child: HistoryPreview(d)),
-                                title: AppText(
-                                    feedback
-                                        ? 'Received feedback'
-                                        : d['title'] ?? 'Activity',
+                                leading: Icon(unread
+                                    ? Icons.mark_email_unread_outlined
+                                    : Icons.mark_email_read_outlined),
+                                title: AppText('Received feedback',
                                     style: TextStyle(
                                         fontWeight: unread
                                             ? FontWeight.bold
@@ -174,12 +182,8 @@ class _AdminActivityScreenState extends State<AdminActivityScreen> {
                                         Theme.of(context).textTheme.bodySmall,
                                     "${d['email'] ?? d['uid']}\n${time?.toString().split('.').first ?? tr('Saving date...')}"),
                                 onTap: () {
-                                  if (feedback) {
-                                    widget.openFeedback!(doc);
-                                    setState(() {});
-                                  } else {
-                                    showHistoryResult(context, d);
-                                  }
+                                  widget.openFeedback(doc);
+                                  setState(() {});
                                 }));
                       });
                 })));

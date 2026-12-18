@@ -29,7 +29,7 @@ void main() {
       (tester) async {
     final snapshot = records([
       {'title': 'First result', 'kind': 'avatar', 'previewBase64': ''},
-      {'title': 'Second result'}
+      {'kind': 'avatar', 'title': 'Second result'}
     ]);
     await tester.pumpWidget(
         MaterialApp(home: HistoryScreen(history: Stream.value(snapshot))));
@@ -54,8 +54,8 @@ void main() {
       'Search highlights matches and deletion confirmation only counts filtered items',
       (tester) async {
     final snapshot = records([
-      {'title': 'Dress + dress'},
-      {'title': 'Avatar'}
+      {'kind': 'avatar', 'title': 'Dress + dress'},
+      {'kind': 'avatar', 'title': 'Avatar'}
     ]);
     await tester.pumpWidget(
         MaterialApp(home: HistoryScreen(history: Stream.value(snapshot))));

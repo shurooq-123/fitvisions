@@ -87,7 +87,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                       ? (snapshot.hasError
                                           ? 'Unavailable'
                                           : '…')
-                                      : '${total.toStringAsFixed(total * 100 == (total * 100).round() ? 2 : 3)} OMR',
+                                      : '${total.toStringAsFixed(total * 100 == (total * 100).round() ? 2 : 3)} ${tr("OMR")}',
                                   onTap: () => Navigator.push(
                                       context,
                                       accountRoute(
@@ -133,6 +133,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const Spacer(),
               if (widget.firestore == null && AppDataService.uid != null)
                 AdminFeedbackBell(db, AppDataService.uid!),
+              IconButton(
+                  tooltip: tr('Download and share reports'),
+                  icon: const Icon(Icons.description_outlined),
+                  onPressed: () => Navigator.pushNamed(context, '/reports')),
               PopupMenuButton<_AdminSetting>(
                 tooltip: tr('Account settings'),
                 onSelected: (setting) async {
@@ -259,7 +263,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Expanded(
                   child: Tooltip(
                       message:
-                          '${MaterialLocalizations.of(context).formatMonthYear(months[i])} • ${totals[i].toStringAsFixed(3)} OMR',
+                          '${MaterialLocalizations.of(context).formatMonthYear(months[i])} • ${totals[i].toStringAsFixed(3)} ${tr("OMR")}',
                       child: Column(children: [
                         FittedBox(
                             child: Text(totals[i].toStringAsFixed(2),
@@ -347,11 +351,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _dashboardButton(
-                'Recent activity',
-                () => Navigator.push(context,
-                    accountRoute(builder: (_) => AdminActivityScreen(db)))),
-            const SizedBox(height: 10),
             _dashboardButton('Manage System',
                 () => Navigator.pushNamed(context, '/adminSystem')),
           ],

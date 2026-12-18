@@ -5,6 +5,40 @@ import 'package:fitvisions/screens/ai_generation_screen.dart';
 
 void main() {
   testWidgets(
+      'Two-piece history edit sends independent upper and lower colours',
+      (tester) async {
+    final bytes = File('images/bridal_satin.png').readAsBytesSync();
+    String? sent;
+    await tester.pumpWidget(MaterialApp(
+        home: AiGenerationScreen(
+            title: 'Edit clothing design',
+            prompt: 'Preserve outfit',
+            avatar: false,
+            twoPiece: true,
+            compactDesignResult: true,
+            openHistoryEditor: true,
+            initialOutput: bytes,
+            subscriptionCheck: () async => true,
+            generator: (prompt, photos) async {
+              sent = prompt;
+              return bytes;
+            })));
+    await tester.pumpAndSettle();
+    for (final option in [find.text('Blue').first, find.text('Red').last]) {
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+    }
+    final dynamic state =
+        tester.state(find.byType(AiGenerationScreen, skipOffstage: false));
+    await state.generate(edit: true);
+    await tester.pumpAndSettle();
+    expect(sent, contains('Set the Top colour to Blue'));
+    expect(sent, contains('Set the Bottoms colour to Red'));
+  });
+
+  testWidgets(
       'History avatar edits preserve saved image reference and accept body measurements without weight',
       (tester) async {
     final bytes = File('images/bridal_satin.png').readAsBytesSync();

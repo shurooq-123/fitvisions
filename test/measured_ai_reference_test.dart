@@ -1,3 +1,4 @@
+import 'package:fitvisions/services/ai_generation_service.dart';
 import 'package:flutter/material.dart';
 import 'package:fitvisions/services/avatar_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,53 @@ import 'package:fitvisions/services/body_size_presets.dart';
 import 'package:fitvisions/services/measurement_avatar.dart';
 
 void main() {
+  test('Clothing detection supports both legacy and two-piece responses', () {
+    expect(AiGenerationService.clothingInfo({'category': 'unisex'}).twoPiece,
+        isFalse);
+    expect(
+        AiGenerationService.clothingInfo(
+            {'category': 'female', 'twoPiece': true}),
+        (category: 'female', twoPiece: true));
+  });
+
+  testWidgets('Two garments stay separate and do not displace the portrait',
+      (tester) async {
+    final counts = <int>[];
+    final prompts = <String>[];
+    await tester.pumpWidget(MaterialApp(
+        home: AiGenerationScreen(
+            title: 'Generate Avatar',
+            prompt: '',
+            avatar: true,
+            measuredBodyReference: true,
+            clothingPhoto: 'images/bridal_satin.png',
+            secondClothingPhoto: 'images/bridal_satin.png',
+            personalPhoto: 'images/bridal_satin.png',
+            avatarGender: AvatarGender.female,
+            measurements: const {
+              'Height': '170',
+              'Chest': '90',
+              'Waist': '75',
+              'Hips': '95'
+            },
+            generator: (prompt, photos) async {
+              counts.add(photos.length);
+              prompts.add(prompt);
+              return photos.first;
+            })));
+    final dynamic state = tester.state(find.byType(AiGenerationScreen));
+    await tester.runAsync(() async {
+      await state.generate();
+    });
+    await tester.pump();
+    expect(counts, [2, 4]);
+    expect(prompts.last, contains('images 1 and 2'));
+    expect(prompts.last,
+        contains('Reference image 3 is the original personal face photo'));
+    expect(prompts.last,
+        isNot(contains('Image 1 supplies the entire visible outfit')));
+  });
+
   test('A larger waist does not imply a larger chest or hips', () {
     const a = {
       'Height': '178',

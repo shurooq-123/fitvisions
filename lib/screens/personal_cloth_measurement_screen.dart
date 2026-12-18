@@ -40,7 +40,32 @@ class _PersonalClothMeasurementScreenState
   String? selectedSize;
   bool inches = false;
 
-  File? clothImage;
+  File? clothImage, secondClothImage;
+  String? savedSecondPath, originalClothPath;
+  Future<void> chooseSecond() async {
+    if (loading || clothImage == null) return;
+    final source = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+                title: const AppText('Add a second clothing item?'),
+                children: [
+                  if (originalClothPath != null)
+                    SimpleDialogOption(
+                        onPressed: () => Navigator.pop(ctx, 'same'),
+                        child:
+                            const AppText('Crop another item from this photo')),
+                  SimpleDialogOption(
+                      onPressed: () => Navigator.pop(ctx, 'album'),
+                      child: const AppText('Choose another photo')),
+                  SimpleDialogOption(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const AppText('Keep current selection')),
+                ]));
+    if (!mounted || source == null) return;
+    await pickImage('cloth',
+        second: true, existing: source == 'same' ? originalClothPath : null);
+  }
+
   File? personalImage;
   AvatarGender? gender;
   String? savedClothPath;
@@ -50,32 +75,42 @@ class _PersonalClothMeasurementScreenState
   Future<void> pickClothImage() => pickImage('cloth');
   Future<void> pickPersonalImage() => pickImage('personal');
 
-  Future<void> pickImage(String kind) async {
+  Future<void> pickImage(String kind,
+      {bool second = false, String? existing}) async {
+    bool offerSecond = false;
     if (loading) return;
     setState(() => loading = true);
     try {
-      final source = await showModalBottomSheet<ImageSource>(
-          context: context,
-          builder: (context) => SafeArea(
-                  child: Wrap(children: [
-                if (kind == 'personal')
-                  ListTile(
-                      leading: const Icon(Icons.camera_alt_outlined),
-                      title: const AppText('Camera'),
-                      onTap: () => Navigator.pop(context, ImageSource.camera)),
-                ListTile(
-                    leading: const Icon(Icons.photo_library),
-                    title: const AppText('Album'),
-                    onTap: () => Navigator.pop(context, ImageSource.gallery)),
-              ])));
+      final source = second
+          ? ImageSource.gallery
+          : await showModalBottomSheet<ImageSource>(
+              context: context,
+              builder: (context) => SafeArea(
+                      child: Wrap(children: [
+                    if (kind == 'personal')
+                      ListTile(
+                          leading: const Icon(Icons.camera_alt_outlined),
+                          title: const AppText('Camera'),
+                          onTap: () =>
+                              Navigator.pop(context, ImageSource.camera)),
+                    ListTile(
+                        leading: const Icon(Icons.photo_library),
+                        title: const AppText('Album'),
+                        onTap: () =>
+                            Navigator.pop(context, ImageSource.gallery)),
+                  ])));
       if (source == null) return;
-      final image = await ImagePicker().pickImage(
-          source: source,
-          preferredCameraDevice:
-              kind == 'personal' ? CameraDevice.front : CameraDevice.rear,
-          requestFullMetadata: false);
+      final image = existing == null
+          ? await ImagePicker().pickImage(
+              source: source,
+              preferredCameraDevice:
+                  kind == 'personal' ? CameraDevice.front : CameraDevice.rear,
+              requestFullMetadata: false)
+          : XFile(existing);
       if (image == null || !mounted) return;
-      final edited = await editPhoto(context, image.path);
+      bool cropped = false;
+      final edited =
+          await editPhoto(context, image.path, onCropped: () => cropped = true);
       if (edited == null || !mounted) return;
       if (await File(edited).length() > AccountArchive.maxBytes) {
         if (mounted) showMessage('Choose a photo up to 8.4 MB.');
@@ -87,10 +122,16 @@ class _PersonalClothMeasurementScreenState
         if (mounted) showMessage('Please upload a clear photo of one face.');
         return;
       }
-      final path = await AppDataService.saveImage(edited, kind);
+      final path =
+          await AppDataService.saveImage(edited, kind, secondary: second);
       if (!mounted) return;
       setState(() {
-        if (kind == 'cloth') {
+        if (second) {
+          secondClothImage = File(edited);
+          savedSecondPath = path;
+        } else if (kind == 'cloth') {
+          originalClothPath = image.path;
+          offerSecond = cropped && secondClothImage == null;
           clothImage = File(edited);
           savedClothPath = path;
         } else {
@@ -107,6 +148,7 @@ class _PersonalClothMeasurementScreenState
     } finally {
       if (mounted) setState(() => loading = false);
     }
+    if (mounted && offerSecond) await chooseSecond();
   }
 
   Future<void> saveData() async {
@@ -164,11 +206,17 @@ class _PersonalClothMeasurementScreenState
                   autoGenerate: true,
                   photos: [
                     if (clothImage != null) clothImage!.path,
+                    if (secondClothImage != null) secondClothImage!.path,
                     if (personalImage != null) personalImage!.path
                   ],
                   measurements: measurements,
                   measurementsInInches: inches,
                   clothingPhoto: clothImage?.path,
+                  secondClothingPhoto: secondClothImage?.path,
+                  clothingRefs: [
+                    if (savedClothPath != null) savedClothPath!,
+                    if (savedSecondPath != null) savedSecondPath!
+                  ],
                   avatarGender: gender,
                   size: selectedSize,
                   personalPhoto: personalImage?.path,
@@ -238,6 +286,14 @@ class _PersonalClothMeasurementScreenState
                   textAlign: TextAlign.center),
               const SizedBox(height: 10),
               photoBox('Clothing image', clothImage, pickClothImage),
+              if (secondClothImage != null)
+                photoBox('Second clothing item', secondClothImage, chooseSecond,
+                    second: true)
+              else if (clothImage != null)
+                TextButton.icon(
+                    onPressed: loading ? null : chooseSecond,
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: const AppText('Add a second item (optional)')),
               const SizedBox(height: 10),
               photoBox('Personal photo (optional)', personalImage,
                   pickPersonalImage),
@@ -246,7 +302,9 @@ class _PersonalClothMeasurementScreenState
                   onPressed: loading ? null : saveData),
             ])),
           ])));
-  Widget photoBox(String label, File? file, VoidCallback pick) => Material(
+  Widget photoBox(String label, File? file, VoidCallback pick,
+          {bool second = false}) =>
+      Material(
         color: AppColors.panel(context, Colors.white),
         shape: RoundedRectangleBorder(
           side: BorderSide(color: AppColors.muted(context, Colors.black26)),
@@ -298,9 +356,14 @@ class _PersonalClothMeasurementScreenState
                         onPressed: loading
                             ? null
                             : () => setState(() {
-                                  if (label.startsWith('Clothing')) {
-                                    clothImage = null;
-                                    savedClothPath = null;
+                                  if (second || label.startsWith('Clothing')) {
+                                    if (!second) {
+                                      clothImage = secondClothImage;
+                                      savedClothPath = savedSecondPath;
+                                      originalClothPath = null;
+                                    }
+                                    secondClothImage = null;
+                                    savedSecondPath = null;
                                   } else {
                                     personalImage = null;
                                     savedPersonalPath = null;

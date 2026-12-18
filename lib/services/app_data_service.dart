@@ -205,7 +205,8 @@ class AppDataService {
   static Future<String> saveUploadedClothPath(String imagePath) =>
       saveImage(imagePath, 'cloth');
 
-  static Future<String> saveImage(String imagePath, String kind) async {
+  static Future<String> saveImage(String imagePath, String kind,
+      {bool secondary = false}) async {
     final user = requireUser();
     if (kind != 'cloth' && kind != 'personal') {
       throw ArgumentError('Unknown image type');
@@ -238,18 +239,22 @@ class AppDataService {
       // Store an authenticated storage reference, not a public download token.
       savedPath = 'gs://${ref.bucket}/${ref.fullPath}';
     }
-    batch.set(
-        firestore.collection('user_uploads').doc(user.uid),
-        {
-          ..._identity(user),
-          kind == 'cloth' ? 'clothImagePath' : 'personalImagePath': savedPath,
-          'imageStorage': cloudImagesEnabled ? 'firebase_storage' : 'firestore',
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true));
     RecentRecords.add((r, d) => batch.set(r, d), record, user.uid);
-    RecentRecords.add((r, d) => batch.set(r, d),
-        firestore.collection('user_uploads').doc(user.uid), user.uid);
+    // A second piece has its own archive. Preserve the first upload pointer.
+    if (!secondary) {
+      batch.set(
+          firestore.collection('user_uploads').doc(user.uid),
+          {
+            ..._identity(user),
+            kind == 'cloth' ? 'clothImagePath' : 'personalImagePath': savedPath,
+            'imageStorage':
+                cloudImagesEnabled ? 'firebase_storage' : 'firestore',
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true));
+      RecentRecords.add((r, d) => batch.set(r, d),
+          firestore.collection('user_uploads').doc(user.uid), user.uid);
+    }
     batch.set(record, {
       ..._identity(user),
       'title': '$kind image uploaded',

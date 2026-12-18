@@ -71,42 +71,39 @@ class AccountHeader extends StatelessWidget {
                                       ? (user.displayName ?? 'FitVisions')
                                       : name));
                             })),
-                    StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                        stream: FirebaseFirestore.instance
-                            .collection('notifications')
-                            .where('uid', isEqualTo: user.uid)
-                            .snapshots(),
-                        builder: (_, snapshot) {
-                          final count = snapshot.data?.docs
-                                  .where((d) => d.data()['read'] != true)
-                                  .length ??
-                              0;
-                          return IconButton(
-                              tooltip: tr('Notifications ($count unread)'),
-                              onPressed: () => NotificationService
-                                  .navigator.currentState!
-                                  .pushNamed('/notifications'),
-                              icon: Badge(
-                                  isLabelVisible: count > 0,
-                                  label: AppText('$count'),
-                                  child: const Icon(
-                                      Icons.notifications_outlined)));
-                        }),
                     StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                         stream: FirebaseFirestore.instance
                             .collection('users')
                             .doc(user.uid)
                             .snapshots(),
-                        builder: (_, snapshot) =>
-                            snapshot.data?.data()?['role'] == 'admin'
-                                ? IconButton(
-                                    tooltip: tr('Download and share reports'),
-                                    icon:
-                                        const Icon(Icons.description_outlined),
-                                    onPressed: () => NotificationService
-                                        .navigator.currentState!
-                                        .pushNamed('/reports'))
-                                : const SizedBox.shrink()),
+                        builder: (_, profile) => profile.data
+                                    ?.data()?['role'] !=
+                                'user'
+                            ? const SizedBox.shrink()
+                            : StreamBuilder<
+                                    QuerySnapshot<Map<String, dynamic>>>(
+                                stream: FirebaseFirestore.instance
+                                    .collection('notifications')
+                                    .where('uid', isEqualTo: user.uid)
+                                    .snapshots(),
+                                builder: (_, snapshot) {
+                                  final count = snapshot.data?.docs
+                                          .where(
+                                              (d) => d.data()['read'] != true)
+                                          .length ??
+                                      0;
+                                  return IconButton(
+                                      tooltip:
+                                          tr('Notifications ($count unread)'),
+                                      onPressed: () => NotificationService
+                                          .navigator.currentState!
+                                          .pushNamed('/notifications'),
+                                      icon: Badge(
+                                          isLabelVisible: count > 0,
+                                          label: AppText('$count'),
+                                          child: const Icon(
+                                              Icons.notifications_outlined)));
+                                })),
                   ])));
         });
   }

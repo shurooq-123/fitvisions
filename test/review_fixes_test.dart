@@ -132,10 +132,12 @@ void main() {
       (tester) async {
     final data = records([
       {
+        'kind': 'avatar',
         'title': 'Older result',
         'createdAt': Timestamp.fromDate(DateTime(2026, 1, 1, 10, 30))
       },
       {
+        'kind': 'avatar',
         'title': 'Newer result',
         'createdAt': Timestamp.fromDate(DateTime(2026, 2, 1, 11, 40))
       }

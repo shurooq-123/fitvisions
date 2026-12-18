@@ -10,7 +10,7 @@ test('Rejects cross-account records before email or privileged access', async()=
  globalThis.fetch=async url=>new Response(JSON.stringify({fields:url.includes('/users/')?{email:{stringValue:'alice@example.com'}}:{uid:{stringValue:'bob'},email:{stringValue:'bob@example.com'}}}),{status:200});
  try {const r=await deliverEvent({kind:'generation',id:'other'}, {sub:'alice',email:'alice@example.com'},'user-token',{sendMail:()=>{throw Error('Must not send')}},'sender',()=>{throw Error('Must not elevate')}); assert.equal(r.status,403);} finally {globalThis.fetch=original;}
 });
-test('Uses registered email and sends a saved event only once across retries',async()=>{
+for (const kind of ['generation','payment']) test('Uses registered email once across retries for '+kind,async()=>{
  const original=globalThis.fetch;let saved=null,sends=0;
  globalThis.fetch=async(url,options)=>{
   let fields;
@@ -23,6 +23,7 @@ test('Uses registered email and sends a saved event only once across retries',as
     return Response.json({writeResults:[{},{}]});
   }
   if(url.includes('/users/'))fields={email:{stringValue:'alice@example.com'}};
+  else if(url.includes('/payments/'))fields={uid:{stringValue:'alice'},email:{stringValue:'alice@example.com'},amount:{integerValue:'7'},durationMonths:{integerValue:'6'},plan:{stringValue:'Premium Plan'},status:{stringValue:'pending'}};
   else if(url.includes('/history/'))fields={uid:{stringValue:'alice'},email:{stringValue:'alice@example.com'},kind:{stringValue:'avatar'}};
   else {
    if(options.method==='PATCH'){const incoming=JSON.parse(options.body).fields;saved={...saved,...incoming};}
@@ -32,8 +33,8 @@ test('Uses registered email and sends a saved event only once across retries',as
   return new Response(JSON.stringify({fields}),{status:200});
  };
  try {
-  const transport={sendMail:async mail=>{assert.equal(mail.to,'alice@example.com');sends++;return {accepted:[mail.to]}}};
-  const send=()=>deliverEvent({kind:'generation',id:'alice_1',email:'attacker@example.com'}, {sub:'alice',email:'alice@example.com'},'token',transport,'sender',async()=>'admin-token');
+  const transport={sendMail:async mail=>{assert.equal(mail.to,'alice@example.com');if(kind==='payment'){assert.match(mail.text,/7.000 OMR/);assert.match(mail.text,/Premium Plan/);assert.match(mail.text,/No real money/);}sends++;return {accepted:[mail.to]}}};
+  const send=()=>deliverEvent({kind,id:'alice_1',email:'attacker@example.com'}, {sub:'alice',email:'alice@example.com'},'token',transport,'sender',async()=>'admin-token');
   assert.equal((await send()).status,200);assert.equal((await send()).status,200);assert.equal(sends,1);assert.equal(saved.read.booleanValue,false);assert.equal(saved.emailSent.booleanValue,true);
  }finally{globalThis.fetch=original;}
 });

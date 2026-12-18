@@ -151,7 +151,7 @@ class _RevenueState extends State<RevenueScreen> {
                               Text(
                                   '${loc.formatMediumDate(range.start)} – ${loc.formatMediumDate(range.end.subtract(const Duration(seconds: 1)))}'),
                             Text(
-                                '${tr("Demo Revenue")} • ${rows.length} • ${total.toStringAsFixed(3)} OMR',
+                                '${tr("Demo Revenue")} • ${rows.length} • ${total.toStringAsFixed(3)} ${tr("OMR")}',
                                 style: Theme.of(context).textTheme.titleMedium),
                             const AppText('Demo subscription • No real charge'),
                             if (rows.isEmpty)
@@ -185,7 +185,7 @@ class _RevenueState extends State<RevenueScreen> {
                                                   .textTheme
                                                   .titleMedium),
                                           Text(
-                                              '${sums[key]!.toStringAsFixed(3)} OMR',
+                                              '${sums[key]!.toStringAsFixed(3)} ${tr("OMR")}',
                                               style: const TextStyle(
                                                   fontWeight: FontWeight.bold)),
                                           const SizedBox(height: 8),
@@ -209,7 +209,7 @@ class _RevenueState extends State<RevenueScreen> {
                               Card(
                                   child: ListTile(
                                       title: Text(
-                                          '${d["plan"] ?? "—"} • ${(d["amount"] as num).toStringAsFixed(3)} OMR'),
+                                          '${tr(d["plan"] ?? "—")} • ${(d["amount"] as num).toStringAsFixed(3)} ${tr("OMR")}'),
                                       subtitle: SelectableText([
                                         d['email'] ?? '—',
                                         if (time != null)
@@ -219,7 +219,7 @@ class _RevenueState extends State<RevenueScreen> {
                                         if (end != null)
                                           '${tr("Expires")} • ${loc.formatShortDate(end)}',
                                         tr(d['status']),
-                                        'ID: ${row.id}'
+                                        '${tr("ID")}: ${row.id}'
                                       ].join('\n'))))
                             ]);
                       });

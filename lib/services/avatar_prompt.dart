@@ -45,6 +45,7 @@ String cloudMeasuredAvatarPrompt(
   required bool hasPortrait,
   AvatarGender? gender,
   bool hasMeasurementGuide = false,
+  bool secondPiece = false,
   bool bodyReference = false,
   String? size,
   String changes = '',
@@ -116,17 +117,19 @@ String cloudMeasuredAvatarPrompt(
         'Preserve the measured proportions. No slimming, cinched waist, shaping garments, or stylization. '
         '${hasPortrait ? 'Reference image 0 is the face only. Preserve the same person: face shape, eyes, eyebrows, nose, lips, skin tone and distinctive facial features. Do not substitute a generic face or beautify it into another identity. Ignore its clothing, pose and body shape.' : syntheticIdentity}';
   }
-  final garmentReplacement = hasClothing
-      ? 'VIRTUAL TRY-ON. Image 0 supplies the person and exact body shape only. '
-          'Image 1 supplies the entire visible outfit and garment silhouette. '
-          'Replace every visible garment from image 0 with the complete outfit in image 1. '
-          'Copy where the garment begins and ends on the body. '
-          'If image 1 shows one long garment with an unbroken hem across both legs, '
-          'keep that single continuous panel all the way to its original hem. '
-          'There must be no visible trouser seams, separate legs, drawstring, or waistband from the fitting outfit. '
-          'If image 1 actually shows trousers or shorts, copy those instead. '
-          'Do not merely recolour or redraw the fitting clothes. '
-      : '';
+  final garmentReplacement = secondPiece
+      ? 'VIRTUAL TRY-ON. Dress the measured person in image 0 in BOTH distinct pieces from images 1 and 2. Identify the upper and lower item by their actual cuts regardless of order. Use the shirt or jacket on the torso and trousers, shorts or skirt below. Show both on the same person. Copy each piece exactly, including its fabric, print, colour and length. Ignore backgrounds, people and unrelated garments. No collage or extra people. '
+      : hasClothing
+          ? 'VIRTUAL TRY-ON. Image 0 supplies the person and exact body shape only. '
+              'Image 1 supplies the entire visible outfit and garment silhouette. '
+              'Replace every visible garment from image 0 with the complete outfit in image 1. '
+              'Copy where the garment begins and ends on the body. '
+              'If image 1 shows one long garment with an unbroken hem across both legs, '
+              'keep that single continuous panel all the way to its original hem. '
+              'There must be no visible trouser seams, separate legs, drawstring, or waistband from the fitting outfit. '
+              'If image 1 actually shows trousers or shorts, copy those instead. '
+              'Do not merely recolour or redraw the fitting clothes. '
+          : '';
   return '${garmentReplacement}Edit reference image 0 in place. It shows the complete person to dress. '
       '${hasPortrait ? 'Image 0 controls BODY GEOMETRY AND POSE ONLY, never facial identity. Any invented face in image 0 must be replaced with the original portrait face.' : 'Preserve the blank face from image 0.'} Preserve pose, shoulder width, chest volume, abdominal depth, hip width and leg fullness. '
       'Change only the clothes, leaving the same body underneath. '
@@ -145,9 +148,9 @@ String cloudMeasuredAvatarPrompt(
       '${size == null ? '' : 'Selected chart size $size. The entered numbers take priority over the label. '}'
       '$build Preserve those proportions under the clothing and in the silhouette. '
       'Do not slim the body, pull in the abdomen, narrow the shoulders, or hide the torso in a baggy garment. '
-      '${hasClothing ? 'Read the garment type and length from the outfit photo. Keep a dress as one continuous skirt. The uploaded clothing photo overrides generic garment labels: copy its actual pieces, cut, fabric, patterns and hem exactly; do not invent a substitute outfit.' : outfit} '
-      '${hasClothing ? 'Reference image 1 is the outfit only. Preserve its color, pattern, neckline, sleeves, and hem. Ignore any person or body in that reference.' : 'Use a simple neutral outfit.'} '
-      '${hasPortrait ? 'Reference image ${hasClothing ? 2 : 1} is the original personal face photo. Preserve that same identity, face shape, eyes, eyebrows, nose, lips and skin tone on the avatar. Use it for facial identity only; keep the measured body from image 0. The clothing reference exclusively controls headwear IF any is visible in it. Retain that exact headwear on this person; otherwise add none. A bare head in the portrait cannot remove headwear present in the clothing reference. Preserve the original portrait facial proportions and distinctive features without beautifying, averaging, changing age or substituting a generic face. Do not replace the face with a generic model or the clothing-reference person.' : _blankAvatarFace} '
+      '${secondPiece ? '' : hasClothing ? 'Read the garment type and length from the outfit photo. Keep a dress as one continuous skirt. The uploaded clothing photo overrides generic garment labels: copy its actual pieces, cut, fabric, patterns and hem exactly; do not invent a substitute outfit.' : outfit} '
+      '${secondPiece ? '' : hasClothing ? 'Reference image 1 is the outfit only. Preserve its color, pattern, neckline, sleeves, and hem. Ignore any person or body in that reference.' : 'Use a simple neutral outfit.'} '
+      '${hasPortrait ? 'Reference image ${secondPiece ? 3 : hasClothing ? 2 : 1} is the original personal face photo. Preserve that same identity, face shape, eyes, eyebrows, nose, lips and skin tone on the avatar. Use it for facial identity only; keep the measured body from image 0. The clothing reference exclusively controls headwear IF any is visible in it. Retain that exact headwear on this person; otherwise add none. A bare head in the portrait cannot remove headwear present in the clothing reference. Preserve the original portrait facial proportions and distinctive features without beautifying, averaging, changing age or substituting a generic face. Do not replace the face with a generic model or the clothing-reference person.' : _blankAvatarFace} '
       '${changes.isEmpty ? '' : 'Requested garment changes: $changes.'}';
 }
 

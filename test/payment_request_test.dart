@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('Expiry includes the day, including when the form stays open overnight',
+      () {
+    final today = DateTime(2026, 12, 18, 23, 59);
+    expect(validExpiry(DateTime(2026, 12, 9), today), isFalse);
+    expect(validExpiry(DateTime(2026, 12, 18), today), isTrue);
+    expect(validExpiry(DateTime(2026, 12, 19), today), isTrue);
+    expect(validExpiry(today, DateTime(2026, 12, 19)), isFalse);
+  });
   testWidgets(
       'Payment without a subscription redirects to plan selection and offers editable demo fields',
       (tester) async {
@@ -67,11 +75,12 @@ void main() {
     await tester.ensureVisible(fields.at(2));
     expect(
         tester.widget<TextFormField>(fields.at(2)).controller!.text, isEmpty);
-    tester.widget<TextFormField>(fields.at(2)).controller!.text = '01/20';
+    tester.widget<TextFormField>(fields.at(2)).controller!.text = '09/12/2020';
     await tester.ensureVisible(find.text('Pay'));
     await tester.tap(find.text('Pay'));
     await tester.pumpAndSettle();
-    expect(find.text('This card has expired'), findsOneWidget);
+    expect(find.text('This card has expired. Choose today or a future date.'),
+        findsOneWidget);
     expect(saved, isNull);
     await tester.ensureVisible(fields.at(2));
     await tester.tap(fields.at(2));
@@ -80,14 +89,11 @@ void main() {
     final picker =
         tester.widget<DatePickerDialog>(find.byType(DatePickerDialog));
     final now = DateTime.now();
-    final first = DateTime(now.year, now.month);
+    final first = DateUtils.dateOnly(now);
     expect(picker.firstDate, first);
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    expect(
-        inputAt(2),
-        '${first.month.toString().padLeft(2, '0')}/'
-        '${(first.year % 100).toString().padLeft(2, '0')}');
+    expect(inputAt(2), expiryLabel(first));
     final security = tester.widget<TextFormField>(fields.at(3));
     expect(security.validator!('000'), 'Enter a valid CVV');
     expect(security.validator!('-12'), 'Enter 3 digits');

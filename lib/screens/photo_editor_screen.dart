@@ -79,12 +79,17 @@ Future<ui.Image> renderEditedPhoto(ui.Image source, Rect crop, int width,
   return result;
 }
 
-Future<String?> editPhoto(BuildContext context, String path) =>
-    Navigator.push<String>(context,
-        MaterialPageRoute(builder: (_) => PhotoEditorScreen(path: path)));
+Future<String?> editPhoto(BuildContext context, String path,
+        {VoidCallback? onCropped}) =>
+    Navigator.push<String>(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                PhotoEditorScreen(path: path, onCropped: onCropped)));
 
 class PhotoEditorScreen extends StatefulWidget {
-  const PhotoEditorScreen({super.key, required this.path});
+  const PhotoEditorScreen({super.key, required this.path, this.onCropped});
+  final VoidCallback? onCropped;
   final String path;
   @override
   State<PhotoEditorScreen> createState() => _PhotoEditorScreenState();
@@ -158,7 +163,10 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
       final file = File(
           '${dir.path}/fitvisions_edit_${DateTime.now().microsecondsSinceEpoch}.png');
       await file.writeAsBytes(bytes.buffer.asUint8List());
-      if (mounted) Navigator.pop(context, file.path);
+      if (mounted) {
+        if (crop != const Rect.fromLTWH(0, 0, 1, 1)) widget.onCropped?.call();
+        Navigator.pop(context, file.path);
+      }
     } catch (_) {
       if (mounted) {
         setState(() => error = 'Could not save edited photo. Try again.');

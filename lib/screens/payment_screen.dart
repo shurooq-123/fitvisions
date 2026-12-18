@@ -4,6 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/app_data_service.dart';
 
+bool validExpiry(DateTime value, DateTime now) =>
+    !DateUtils.dateOnly(value).isBefore(DateUtils.dateOnly(now));
+
+String expiryLabel(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({super.key, this.saveRequest});
   final Future<void> Function(String)? saveRequest;
@@ -27,7 +33,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Future<void> pickExpiry() async {
     if (loading) return;
     final now = DateTime.now();
-    final first = DateTime(now.year, now.month);
+    final first = DateUtils.dateOnly(now);
     final previous = selectedExpiry;
     final date = await showDatePicker(
       context: context,
@@ -36,13 +42,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
       initialEntryMode: DatePickerEntryMode.calendarOnly,
       initialDate:
           previous != null && !previous.isBefore(first) ? previous : first,
-      helpText: 'Choose expiry month and year',
+      helpText: tr('Choose expiry date'),
     );
     if (!mounted || date == null) return;
     selectedExpiry = date;
-    final month = date.month.toString().padLeft(2, '0');
-    final year = (date.year % 100).toString().padLeft(2, '0');
-    expiry.text = '$month/$year';
+    expiry.text = expiryLabel(date);
   }
 
   @override
@@ -109,7 +113,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final subscriptionId = args?['subscriptionId'] as String?;
     final plan = args?['plan'] as String?;
     final price = args?['price'] as num?;
-    final expiryField = demoField('Expiry Date', 'MM/YY', expiry);
+    final expiryField = demoField('Expiry Date', 'DD/MM/YYYY', expiry);
     final securityField = demoField('CVV', '123', cvv, digits: 3);
     return PrototypePage(
         title: 'Payment',
@@ -218,13 +222,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
           }
           if (label == 'CVV' && text == '000') return tr('Enter a valid CVV');
           if (isExpiry) {
-            final match = RegExp(r'^(0[1-9]|1[0-2])/(\d{2})$').firstMatch(text);
-            if (match == null) return tr('Use MM/YY');
-            final month =
-                DateTime(2000 + int.parse(match[2]!), int.parse(match[1]!));
-            final now = DateTime.now();
-            if (month.isBefore(DateTime(now.year, now.month))) {
-              return tr('This card has expired');
+            final date = selectedExpiry;
+            if (date == null ||
+                text != expiryLabel(date) ||
+                !validExpiry(date, DateTime.now())) {
+              return tr(
+                  'This card has expired. Choose today or a future date.');
             }
           }
           return null;

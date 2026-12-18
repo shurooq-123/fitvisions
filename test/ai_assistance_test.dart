@@ -15,14 +15,33 @@ String stylingAnswer() => jsonEncode({
       ]
     });
 void main() {
+  testWidgets(
+      'Arabic question links to history even if AI mentions other pages',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: AiAssistanceScreen(request: (_, __) async => 'Open profile.')));
+    final input = find.byType(EditableText);
+    await tester.ensureVisible(input);
+    await tester.enterText(input, 'كيف أعدل الأفتار؟');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Send'));
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open history'), findsOneWidget);
+    expect(find.text('Open profile'), findsNothing);
+  });
+
   testWidgets('Five requested FAQ chips send their selected question',
       (tester) async {
     String? question;
-    await tester.pumpWidget(
-        MaterialApp(home: AiAssistanceScreen(request: (path, data) async {
-      question = (data['messages'] as List).last['content'] as String;
-      return 'Check the available plans in My Subscription.';
-    })));
+    await tester.pumpWidget(MaterialApp(
+        routes: {
+          '/subscription': (_) => const Scaffold(body: Text('Plans page'))
+        },
+        home: AiAssistanceScreen(request: (path, data) async {
+          question = (data['messages'] as List).last['content'] as String;
+          return 'Check the available plans in My Subscription.';
+        })));
     for (final text in [
       'How can I create my avatar?',
       'How can I try on clothes virtually?',
@@ -37,6 +56,14 @@ void main() {
     await tester.tap(find.text('What subscription plans are available?'));
     await tester.pumpAndSettle();
     expect(question, 'What subscription plans are available?');
+    final link = find.text('View subscription plans');
+    await tester.ensureVisible(link);
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(find.text('Plans page'), findsOneWidget);
+    Navigator.pop(tester.element(find.text('Plans page')));
+    await tester.pumpAndSettle();
+    expect(link, findsOneWidget);
   });
 
   testWidgets(

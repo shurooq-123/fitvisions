@@ -149,6 +149,66 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
     super.dispose();
   }
 
+  // Only navigate to known app destinations, never to URLs returned by AI.
+  Widget answerLink(String question, String answer) {
+    final ar = AppLanguage.locale.value.languageCode == 'ar';
+    Widget link(String en, String arabic, String route) => TextButton.icon(
+          icon: const Icon(Icons.arrow_forward, size: 18),
+          label: Text(ar ? arabic : en,
+              style: const TextStyle(decoration: TextDecoration.underline)),
+          onPressed: () {
+            if (route == '/recommendations') {
+              Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) =>
+                          const AiAssistanceScreen(recommendations: true)));
+            } else {
+              Navigator.pushNamed(context, route);
+            }
+          },
+        );
+    Widget? destination(String text) {
+      final q = text.toLowerCase().replaceAll(RegExp(r'[ً-ْـ]'), '');
+      bool has(String pattern) => RegExp(pattern).hasMatch(q);
+      if (has(
+          r'subscription|subscrib|\bplans?\b|pricing|renew|payment|\bpay\b|expir|اشتراك|اشترك|باق[ةت]|باقات|خطط|الدفع|أدفع|ادفع|تجديد')) {
+        return link(
+            'View subscription plans', 'عرض باقات الاشتراك', '/subscription');
+      }
+      if (has(r'password|كلمة المرور|كلمة السر')) {
+        if (has(r'forgot|reset|نسيت|استعادة'))
+          return link('Reset password', 'استعادة كلمة المرور', '/forgot');
+        return link('Change password', 'تغيير كلمة المرور', '/changePassword');
+      }
+      if (has(r'feedback|report a problem|ملاحظات|تقييم التطبيق|بلاغ'))
+        return link('Send feedback', 'إرسال ملاحظات', '/feedback');
+      if (has(r'notification|إشعار|اشعار|تنبيهات'))
+        return link('Open notifications', 'فتح الإشعارات', '/notifications');
+      if (has(
+          r'history|\bedit\b|saved|save my generated|download|السجل|سجلي|أعدل|اعدل|تعديل|أحفظ|احفظ|المحفوظ'))
+        return link('Open history', 'فتح السجل', '/history');
+      if (has(r'recommendation|توصيات|اقتراحات'))
+        return link('View recommendations', 'عرض التوصيات', '/recommendations');
+      if (has(
+          r'design clothes|design an outfit|create clothes|تصميم|أصمم|اصمم'))
+        return link('Design clothes', 'تصميم الملابس', '/createClothes');
+      if (has(
+          r'avatar|try on|try-on|measure|clothing size|upload clothes|أفاتار|افاتار|أفتار|افتار|مقاس|قياس|أجرب|اجرب|رفع صورة الملابس'))
+        return link('Generate avatar', 'إنشاء أفاتار', '/generateAvatar');
+      if (has(
+          r'profile|language|dark mode|light mode|الملف الشخصي|ملفي|اللغة|الوضع الداكن|الوضع الفاتح'))
+        return link('Open profile', 'فتح الملف الشخصي', '/profile');
+      if (has(r'about fitvisions|عن التطبيق'))
+        return link('About FitVisions', 'عن التطبيق', '/about');
+      return null;
+    }
+
+    return destination(question) ??
+        destination(answer) ??
+        const SizedBox.shrink();
+  }
+
   Future<String?> planAnswer(String question) async {
     if (widget.recommendations || widget.request != null) return null;
     final ar = AppLanguage.locale.value.languageCode == 'ar';
@@ -157,7 +217,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
             caseSensitive: false)
         .hasMatch(question);
     final plans = RegExp(
-            r'subscription plans?|available plans?|pricing|باقات|خطط الاشتراك|اسعار الاشتراك|أسعار الاشتراك',
+            r'subscription plans?|available plans?|pricing|باق[ةت] الاشتراك(?:ات)?|باقات|خطط الاشتراك|اسعار الاشتراك|أسعار الاشتراك',
             caseSensitive: false)
         .hasMatch(question);
     if (!personal && !plans) return null;
@@ -167,7 +227,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         final current = await AppDataService.subscriptionStream().first;
         lines.add(current == null
             ? (ar ? 'لا يوجد اشتراك نشط.' : 'You have no active subscription.')
-            : '${ar ? "باقتك" : "Your plan"}: ${current["plan"]} • ${ar ? "تنتهي" : "Expires"} ${(current["expiresAt"] as DateTime).toLocal().toString().split(" ").first}');
+            : '${ar ? "باقتك" : "Your plan"}: ${tr(current["plan"].toString())} • ${ar ? "تنتهي" : "Expires"} ${(current["expiresAt"] as DateTime).toLocal().toString().split(" ").first}');
       }
       final docs = await FirebaseFirestore.instance
           .collection('plans')
@@ -178,7 +238,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         final months = SubscriptionAccess.planMonths(d);
         if (months > 0 && d['price'] is num)
           lines.add(
-              '${d["name"]} • ${d["price"]} ${ar ? "ر.ع." : "OMR"} • $months ${ar ? "شهر" : "month(s)"}');
+              '${tr(d["name"].toString())} • ${d["price"]} ${ar ? "ر.ع." : "OMR"} • $months ${ar ? "شهر" : "month(s)"}');
       }
       lines.add(ar
           ? 'من الملف الشخصي افتحي الاشتراك واختاري الباقة. الدفع تجريبي والتجديد بعد انتهاء الاشتراك.'
@@ -468,7 +528,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                               send();
                             })
               ]),
-            for (final message in messages)
+            for (final (index, message) in messages.indexed)
               Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: PrototypePanel(
@@ -483,9 +543,12 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                                     : 'AI assistant',
                                 style: const TextStyle(
                                     fontWeight: FontWeight.bold)),
-                            if (message['role'] == 'assistant')
-                              AssistantAnswer(message['content']!)
-                            else
+                            if (message['role'] == 'assistant') ...[
+                              AssistantAnswer(message['content']!),
+                              if (index > 0)
+                                answerLink(messages[index - 1]['content']!,
+                                    message['content']!)
+                            ] else
                               SelectableText(message['content']!)
                           ]))),
             if (!widget.recommendations)

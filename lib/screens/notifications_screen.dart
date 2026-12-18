@@ -139,7 +139,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                     ? FontWeight.normal
                                     : FontWeight.bold)),
                         subtitle:
-                            AppText('${message}\n${date ?? 'Saving date...'}'),
+                            AppText('${tr(message)}\n${date ?? 'Saving date...'}'),
                         trailing: IconButton(
                             tooltip: tr(read ? 'Mark unread' : 'Mark read'),
                             icon: Icon(read
@@ -232,7 +232,7 @@ class _NoticeDetailState extends State<_NoticeDetail> {
                     else ...[
                       ListTile(
                           leading: const Icon(Icons.receipt_long),
-                          title: Text("${d['amount']} OMR"),
+                          title: AppText("${d['amount']} OMR"),
                           subtitle: Text(tr(d['status'] ?? 'Unavailable'))),
                       if (end != null)
                         Text(

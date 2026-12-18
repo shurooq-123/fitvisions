@@ -493,6 +493,8 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
                       MaterialPageRoute(
                           builder: (_) => AiGenerationScreen(
                                 title: 'Design Clothes',
+                                twoPiece: answers.containsKey('Bottoms') ||
+                                    answers['Outfit type'] == 'Formal suit',
                                 avatarGender: male
                                     ? AvatarGender.male
                                     : AvatarGender.female,

@@ -26,6 +26,7 @@ class _AdminUserSubscriptionsScreenState
   late final users = widget.firestore.collection('users').snapshots();
   late final payments = widget.firestore.collection('payments').snapshots();
   num? filter;
+  bool newestFirst = true;
   String query = '';
 
   @override
@@ -63,7 +64,15 @@ class _AdminUserSubscriptionsScreenState
                           filter == null ||
                           (plans[user.id]?.amount ?? 0) == filter)
                       .toList();
-                  visible.sort((a, b) => newestRecordFirst(a.data(), b.data()));
+                  visible.sort((a, b) {
+                    final left = a.data(), right = b.data();
+                    final datedA = left['createdAt'] is Timestamp;
+                    final datedB = right['createdAt'] is Timestamp;
+                    if (datedA != datedB) return datedA ? -1 : 1;
+                    final order = newestRecordFirst(left, right);
+                    if (order == 0) return a.id.compareTo(b.id);
+                    return newestFirst ? order : -order;
+                  });
                   final prices = {3, 7, ...plans.values.map((p) => p.amount)}
                       .toList()
                     ..sort();
@@ -86,8 +95,32 @@ class _AdminUserSubscriptionsScreenState
                                   hintText: tr('Search users'),
                                   prefixIcon: const Icon(Icons.search))),
                           const SizedBox(height: 8),
-                          Text('${tr("Total Users")} • ${visible.length}',
-                              style: Theme.of(context).textTheme.titleMedium),
+                          Wrap(
+                            spacing: 16,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text('${tr("Total Users")} • ${visible.length}',
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium),
+                              const AppText('Registration date'),
+                              DropdownButton<bool>(
+                                value: newestFirst,
+                                icon: const Icon(Icons.arrow_drop_down),
+                                items: [
+                                  for (final first in [true, false])
+                                    DropdownMenuItem(
+                                        value: first,
+                                        child: Text(tr(first
+                                            ? "Newest first"
+                                            : "Oldest first"))),
+                                ],
+                                onChanged: (value) {
+                                  if (value != null)
+                                    setState(() => newestFirst = value);
+                                },
+                              ),
+                            ],
+                          ),
                           const AppText(
                               'Latest demo subscription per user · Oman time',
                               textAlign: TextAlign.center),
@@ -97,7 +130,7 @@ class _AdminUserSubscriptionsScreenState
                               for (final (value, label) in [
                                 (null, 'All users'),
                                 for (final price in prices)
-                                  (price, '$price OMR'),
+                                  (price, '$price ${tr("OMR")}'),
                                 (0, 'No plan')
                               ])
                                 ChoiceChip(
@@ -167,11 +200,17 @@ class _AdminUserSubscriptionsScreenState
     final email = (profile['email'] ?? plan?.email ?? '').toString().trim();
     final contact = email.isEmpty ? uid : email;
     final localizations = MaterialLocalizations.of(context);
-    final omanTime = plan?.date?.toUtc().add(const Duration(hours: 4));
-    final date = omanTime == null
-        ? 'Date unavailable'
-        : '${localizations.formatShortDate(omanTime)} · '
-            '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(omanTime), alwaysUse24HourFormat: true)}';
+    String formatDate(DateTime? value) {
+      final omanTime = value?.toUtc().add(const Duration(hours: 4));
+      return omanTime == null
+          ? tr('Date unavailable')
+          : '${localizations.formatShortDate(omanTime)} · '
+              '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(omanTime), alwaysUse24HourFormat: true)}';
+    }
+
+    final date = formatDate(plan?.date);
+    final stamp = profile['createdAt'];
+    final registration = formatDate(stamp is Timestamp ? stamp.toDate() : null);
     final months = plan?.months ?? 0;
     return Card(
       color: AppColors.panel(context, const Color(0xFFFFFAF8)),
@@ -208,6 +247,9 @@ class _AdminUserSubscriptionsScreenState
                           fontWeight: FontWeight.normal,
                           color: AppColors.muted(context)))),
             const SizedBox(height: 8),
+            Text('${tr("Registration date")}: $registration',
+                style:
+                    TextStyle(color: AppColors.muted(context), fontSize: 14)),
             if (plan == null)
               const AppText('No subscription')
             else ...[
@@ -216,7 +258,7 @@ class _AdminUserSubscriptionsScreenState
                       fontSize: 16,
                       fontWeight: FontWeight.normal,
                       color: AppColors.accent(context)),
-                  '${plan.name} · ${plan.amount} OMR · $months ${tr(months == 1 ? 'month' : 'months')}'),
+                  '${tr(plan.name)} · ${plan.amount} ${tr("OMR")} · $months ${tr(months == 1 ? 'month' : 'months')}'),
               Padding(
                   padding: const EdgeInsets.only(top: 3), child: AppText(date)),
             ],

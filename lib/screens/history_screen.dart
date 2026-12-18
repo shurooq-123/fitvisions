@@ -1,6 +1,5 @@
 import '../constants/app_theme.dart';
 import '../services/account_archive.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../widgets/fashion_backdrop.dart';
 import '../services/app_language.dart';
 import 'dart:convert';
@@ -27,33 +26,16 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.history == null) {
-      hiddenKey =
-          'history.hiddenSubscriptions.${AppDataService.requireUser().uid}';
-      SharedPreferences.getInstance().then((prefs) {
-        if (mounted)
-          setState(() => hidden.addAll(prefs.getStringList(hiddenKey) ?? []));
-      });
-    }
-    feed = widget.history != null
-        ? widget.history!.map((snapshot) => mergeHistory(
-            snapshot.docs
-                .map((d) => {...d.data() as Map<String, dynamic>, 'id': d.id})
-                .toList(),
-            []))
-        : historyFeed(
-            AppDataService.userHistoryStream(),
-            AppDataService.firestore
-                .collection('subscriptions')
-                .where('uid', isEqualTo: AppDataService.requireUser().uid)
-                .snapshots());
+    feed = (widget.history ?? AppDataService.userHistoryStream()).map(
+      (snapshot) => userResults(snapshot.docs.map(
+        (d) => {...d.data() as Map<String, dynamic>, 'id': d.id},
+      )),
+    );
   }
 
-  String hiddenKey = '';
-  final hidden = <String>{}, selected = <String>{};
+  final selected = <String>{};
   bool selecting = false, deleting = false;
-  String keyOf(Map<String, dynamic> item) =>
-      "${item['kind'] == 'subscription' ? 's' : 'h'}:${item['id']}";
+  String keyOf(Map<String, dynamic> item) => item['id'] as String;
   void toggle(String id) => setState(() {
         if (!selected.add(id)) selected.remove(id);
       });
@@ -64,7 +46,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         builder: (ctx) => AlertDialog(
                 title: Text('${tr("Delete from history")} (${targets.length})'),
                 content: const AppText(
-                    'Saved images will be deleted permanently. Subscription entries are hidden on this device. Payments and plans are kept.'),
+                    'Selected results will be deleted permanently.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
@@ -76,17 +58,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (!mounted || ok != true) return;
     setState(() => deleting = true);
     try {
-      final subs =
-          targets.where((e) => e['kind'] == 'subscription').map(keyOf).toSet();
-      for (final item in targets.where((e) => e['kind'] != 'subscription')) {
+      for (final item in targets) {
         await AccountArchive.removeHistory(item);
-      }
-      if (subs.isNotEmpty) {
-        final prefs = await SharedPreferences.getInstance();
-        if (!await prefs.setStringList(
-            hiddenKey, {...?prefs.getStringList(hiddenKey), ...subs}.toList()))
-          throw StateError('history');
-        hidden.addAll(subs);
       }
       selected.clear();
       selecting = false;
@@ -159,6 +132,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
                     title: avatar ? 'Edit avatar' : 'Edit clothing design',
                     prompt: saved['prompt']?.toString() ??
                         'Edit the saved clothing image while preserving the person and garment identity.',
+                    twoPiece: details is Map && details['twoPiece'] == true,
+                    clothingRefs:
+                        details is Map && details['clothingRefs'] is List
+                            ? List<String>.from(details['clothingRefs'])
+                            : const [],
                     sourceHistoryId: data['id'] as String?,
                     outfitDetails:
                         (details is Map ? details['description'] : details)
@@ -198,7 +176,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
           stream: feed,
           builder: (context, snapshot) {
             final items = (snapshot.data ?? const <Map<String, dynamic>>[])
-                .where((e) => !hidden.contains(keyOf(e)))
                 .where((item) =>
                     '${displayTitle(item)} ${tr(dateLabel(item['createdAt']))}'
                         .toLowerCase()

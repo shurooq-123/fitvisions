@@ -37,81 +37,32 @@ class AdminSystemScreen extends StatelessWidget {
                       style:
                           TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 30),
-                  const AppText('Feedback',
-                      style: TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.normal)),
-                  const SizedBox(height: 16),
-                  Builder(builder: (context) {
-                    bool newest = true;
-                    return StatefulBuilder(builder: (context, refresh) {
-                      return Column(children: [
-                        DropdownButton<bool>(
-                            isExpanded: true,
-                            value: newest,
-                            items: const [
-                              DropdownMenuItem(
-                                  value: true, child: AppText('Newest first')),
-                              DropdownMenuItem(
-                                  value: false, child: AppText('Oldest first'))
-                            ],
-                            onChanged: (v) =>
-                                refresh(() => newest = v ?? true)),
-                        feedbackList(newest)
-                      ]);
-                    });
-                  }),
-                  const SizedBox(height: 24),
                   const AppText('Subscription Plans',
-                      style: TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.normal)),
+                      style: TextStyle(fontSize: 20)),
                   const SizedBox(height: 16),
-                  plansCard(context),
+                  managementCard(
+                      context,
+                      'Manage Subscription Plans',
+                      Icons.workspace_premium,
+                      () => Navigator.pushNamed(context, '/adminPlans')),
+                  const SizedBox(height: 16),
+                  managementCard(
+                      context,
+                      'Feedback',
+                      Icons.feedback_outlined,
+                      () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => _FeedbackPage(firestore)))),
                   const SizedBox(height: 30),
-                  const SizedBox(height: 24),
                 ])),
           ))))),
           bottomNavigationBar: adminBottomNav(context, 2)));
 
-  void showPayments(BuildContext context) {
-    showModalBottomSheet(
-        context: context,
-        builder: (context) => SafeArea(
-            child: StreamBuilder<QuerySnapshot>(
-                stream: (firestore ?? FirebaseFirestore.instance)
-                    .collection('payments')
-                    .snapshots(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const Center(
-                        child: AppText('Could not load payments.'));
-                  }
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.data!.docs.isEmpty) {
-                    return const Center(child: AppText('No demo payments yet'));
-                  }
-                  return ListView(
-                      children: snapshot.data!.docs.map((doc) {
-                    final data = doc.data() as Map<String, dynamic>;
-                    return ListTile(
-                        title: AppText('${data['plan'] ?? 'Payment'}'),
-                        subtitle: AppText(
-                            '${data['email'] ?? ''}\n${data['status'] ?? 'Unverified'}'),
-                        trailing: AppText('${data['amount'] ?? 0} OMR'));
-                  }).toList());
-                })));
-  }
-
-  // ONE BOX ONLY
-  Widget plansCard(BuildContext context) {
+  Widget managementCard(
+      BuildContext context, String label, IconData icon, VoidCallback onTap) {
     return InkWell(
-      onTap: () {
-        Navigator.pushNamed(
-          context,
-          '/adminPlans',
-        );
-      },
+      onTap: onTap,
       child: Container(
         width: double.infinity,
         constraints: const BoxConstraints(minHeight: 90),
@@ -120,17 +71,17 @@ class AdminSystemScreen extends StatelessWidget {
           color: AppColors.panel(context, const Color(0xFFFFFAF8)),
           borderRadius: BorderRadius.circular(25),
         ),
-        child: const Row(
+        child: Row(
           children: [
             Icon(
-              Icons.workspace_premium,
+              icon,
               color: Colors.grey,
               size: 30,
             ),
             SizedBox(width: 18),
             Expanded(
               child: AppText(
-                'Manage Subscription Plans',
+                label,
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.normal,
@@ -147,12 +98,54 @@ class AdminSystemScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FeedbackPage extends StatefulWidget {
+  const _FeedbackPage(this.firestore);
+  final FirebaseFirestore? firestore;
+  @override
+  State<_FeedbackPage> createState() => _FeedbackPageState();
+}
+
+class _FeedbackPageState extends State<_FeedbackPage> {
+  bool newest = true;
+  int rating = 0;
+  late final feed = (widget.firestore ?? FirebaseFirestore.instance)
+      .collection('feedback')
+      .snapshots();
+  @override
+  Widget build(BuildContext context) {
+    AppLanguage.watch(context);
+    return Scaffold(
+        appBar: AppBar(title: const AppText('Feedback')),
+        body: SafeArea(
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+          Wrap(spacing: 20, children: [
+            DropdownButton<bool>(
+                value: newest,
+                items: const [
+                  DropdownMenuItem(value: true, child: AppText('Newest first')),
+                  DropdownMenuItem(
+                      value: false, child: AppText('Oldest first')),
+                ],
+                onChanged: (v) => setState(() => newest = v ?? true)),
+            DropdownButton<int>(
+                value: rating,
+                items: [
+                  const DropdownMenuItem(
+                      value: 0, child: AppText('All ratings')),
+                  for (int n = 5; n > 0; n--)
+                    DropdownMenuItem(value: n, child: Text('$n ★')),
+                ],
+                onChanged: (v) => setState(() => rating = v ?? 0)),
+          ]),
+          feedbackList(newest),
+        ])));
+  }
 
   Widget feedbackList(bool newest) {
     return StreamBuilder<QuerySnapshot>(
-      stream: (firestore ?? FirebaseFirestore.instance)
-          .collection('feedback')
-          .snapshots(),
+      stream: feed,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return const AppText(
@@ -164,7 +157,11 @@ class AdminSystemScreen extends StatelessWidget {
           );
         }
 
-        final feedbacks = snapshot.data!.docs.toList()
+        final feedbacks = snapshot.data!.docs
+            .where((doc) =>
+                rating == 0 ||
+                int.tryParse('${(doc.data() as Map)['rating']}') == rating)
+            .toList()
           ..sort((a, b) {
             final at = (a.data() as Map<String, dynamic>)['createdAt'];
             final bt = (b.data() as Map<String, dynamic>)['createdAt'];
@@ -181,8 +178,9 @@ class AdminSystemScreen extends StatelessWidget {
               color: AppColors.panel(context, const Color(0xFFFFFAF8)),
               borderRadius: BorderRadius.circular(25),
             ),
-            child: const Center(
-              child: AppText('No feedback yet'),
+            child: Center(
+              child: AppText(
+                  rating == 0 ? 'No feedback yet' : 'No matching feedback'),
             ),
           );
         }

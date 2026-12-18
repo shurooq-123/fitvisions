@@ -37,7 +37,7 @@ String tr(String text) {
       RegExp(r'[\u0600-\u06ff]').hasMatch(paragraphs.first) &&
       !RegExp(r'[\u0600-\u06ff]').hasMatch(paragraphs.last)) {
     return AppLanguage.locale.value.languageCode == 'ar'
-        ? paragraphs.first
+        ? tr(paragraphs.first)
         : paragraphs.last;
   }
 
@@ -45,13 +45,23 @@ String tr(String text) {
     final pieces = text.split(' | ');
     if (pieces.length == 2)
       return AppLanguage.locale.value.languageCode == 'ar'
-          ? pieces[0]
+          ? tr(pieces[0])
           : pieces[1];
   }
   if (AppLanguage.locale.value.languageCode != 'ar') return text;
   final exact = arabic[text];
   if (exact != null) return exact;
   if (text.contains('\n')) return text.split('\n').map(tr).join('\n');
+  if (text.contains('OMR')) {
+    for (final separator in [' • ', ' / ', ' — ', ' · ']) {
+      if (text.contains(separator))
+        return text.split(separator).map(tr).join(separator);
+    }
+    if (RegExp(r'^\d+(?:\.\d+)? OMR$').hasMatch(text)) {
+      return text.replaceFirst('OMR', tr('OMR'));
+    }
+  }
+  if (text.startsWith('الخطة: ')) return 'الخطة: ${tr(text.substring(7))}';
   final unread = RegExp(r'^Notifications \((\d+) unread\)$').firstMatch(text);
   if (unread != null) return 'الإشعارات (${unread[1]} غير مقروءة)';
   final months = RegExp(r'^(\d+) [Mm]onths?$').firstMatch(text);

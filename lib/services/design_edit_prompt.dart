@@ -3,6 +3,8 @@ String designEditInstructions(String description, Map<String, String> colours) {
   return [
     if (requested.isNotEmpty)
       'Apply these requested visual changes to the image: $requested.',
+    if (colours.containsKey('Top') || colours.containsKey('Bottoms'))
+      'Treat the upper garment (Top) and the lower garment (Bottoms, including a skirt or trousers) as separate regions. Recolour only the specified region(s), never transfer colour between pieces.',
     for (final entry in colours.entries)
       'Set the ${entry.key} colour to ${entry.value}.',
     if (requested.isNotEmpty)

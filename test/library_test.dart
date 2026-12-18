@@ -12,7 +12,7 @@ class LibraryDoc extends Mock
     implements QueryDocumentSnapshot<Map<String, dynamic>> {}
 
 void main() {
-  testWidgets('History cards show results and subscriptions and open on tap',
+  testWidgets('History cards show results without subscriptions and open on tap',
       (tester) async {
     final snapshot = LibrarySnapshot();
     final docs = <LibraryDoc>[];
@@ -35,7 +35,7 @@ void main() {
     expect(find.byType(DropdownButton<String>), findsNothing);
     expect(find.byType(ListTile), findsNothing);
     expect(find.textContaining('avatar'), findsOneWidget);
-    expect(find.textContaining('subscription'), findsOneWidget);
+    expect(find.textContaining('subscription'), findsNothing);
     expect(find.byTooltip('Favorite'), findsNothing);
     await tester.tap(find.textContaining('avatar'));
     await tester.pumpAndSettle();
