@@ -20,6 +20,7 @@ const _blankAvatarFace =
     'Keep the complete human head, with a smooth, blank face in the same skin tone. '
     'No visible eyes, eyebrows, nose, mouth, facial hair, blur or mask.';
 
+// FV | Request a specific viewing angle
 String cloudAvatarAnglePrompt(AvatarViewAngle angle,
         {required bool hasPortrait}) =>
     'Show the same full-body avatar in reference image 0 ${angle.direction}. '
@@ -38,6 +39,7 @@ String avatarPrompt(Map<String, String> measurements,
     'Use these numbers as visual guidance, do not display numbers or text. '
     '${clothing ? 'Dress the avatar in the garment from reference image 0, keeping its design and colours.' : 'Use a simple neutral outfit.'} '
     '${person ? 'Use the appearance from reference image ${clothing ? 1 : 0}, translated into the 3D character style.' : 'Invent a neutral synthetic adult character, no real person identity or photograph.'}';
+// FV | Describe body proportions from measurements
 String cloudMeasuredAvatarPrompt(
   Map<String, String> measurements, {
   required AvatarGarment? garment,
@@ -156,6 +158,7 @@ String cloudMeasuredAvatarPrompt(
       '${changes.isEmpty ? '' : 'Requested garment changes: $changes.'}';
 }
 
+// FV | Match accessories to traditional outfits
 String tryOnAccessoryInstructions(String context) {
   final selected = context.toLowerCase();
   if (selected.contains('graduation') || selected.contains('تخرج')) {
@@ -173,6 +176,7 @@ const regionalTryOnAccessories =
     'Preserve ONLY the construction of the selected reference, never combine regional outfits. For the female Omani three-piece outfit the embroidered lihaf matches the sirwal. '
     'Do not add these accessories to graduation, casual, western or ordinary formal clothing. Photorealistic fabric and proportions.';
 
+// FV | Describe height relative to body width
 String statureShape(double height, double chest, double waist, double hips) {
   final widest = [chest, waist, hips].reduce((a, b) => a > b ? a : b);
   if (height < 160 && widest / height >= .70) {
@@ -181,6 +185,7 @@ String statureShape(double height, double chest, double waist, double hips) {
   return '';
 }
 
+// FV | Describe the requested changes
 String avatarRefitPrompt(Map<String, String> before, Map<String, String> after,
     bool reshape, String changes, bool portrait) {
   final instructions = StringBuffer(
@@ -223,6 +228,7 @@ String avatarRefitPrompt(Map<String, String> before, Map<String, String> after,
   return instructions.toString();
 }
 
+// FV | Describe differences between body regions
 String regionalShape(Map<String, String> values) {
   final text = StringBuffer(
       'Shape each region independently. Never scale the entire body from waist size. ');

@@ -2,6 +2,7 @@
 import 'outfit_catalog.dart';
 
 final clothingTemplates = <String, String>{
+  // FV | Map outfit images to display names
   for (final outfit in outfitReferences) outfit.path: outfit.name,
   'images/omani_men.png': 'Omani dishdasha',
   'images/omani_groom.png': 'Omani groom — Massar & Bisht',

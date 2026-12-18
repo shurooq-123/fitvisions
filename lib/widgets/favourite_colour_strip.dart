@@ -66,6 +66,7 @@ class FavouriteColourStrip extends StatelessWidget {
                               child: InkWell(
                                 key: ValueKey('colour-swatch-${entry.key}'),
                                 borderRadius: BorderRadius.circular(26),
+                                // FV | Apply the selected color
                                 onTap: () => onChanged(entry.key),
                                 child: Center(
                                     child: Container(

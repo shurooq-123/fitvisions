@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'admin_dashboard_screen.dart';
 
+// FV | Normalize the plan name
 String planKey(String name) => name
     .trim()
     .toLowerCase()
@@ -42,6 +43,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     // Loading this screen must not create database records.
   }
 
+  // FV | Clear plan fields
   void clearForm() {
     setState(() {
       editingId = null;
@@ -53,6 +55,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     });
   }
 
+  // FV | Start a new plan
   void openAddForm() {
     setState(() {
       editingId = null;
@@ -65,6 +68,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     });
   }
 
+  // FV | Load a plan for editing
   void fillForm(String id, Map<String, dynamic> data) {
     setState(() {
       editingId = id;
@@ -76,6 +80,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     });
   }
 
+  // FV | Validate the plan before saving
   Future<void> savePlan() async {
     if (nameController.text.trim().isEmpty ||
         priceController.text.trim().isEmpty ||
@@ -133,6 +138,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
       }
       // A shared document ID serializes concurrent attempts to create the same name.
       final target = plans.doc('name_${base64Url.encode(utf8.encode(key))}');
+      // FV | Prevent duplicate plans during the write
       final saved = await db.runTransaction<bool>((tx) async {
         final existing = await tx.get(target);
         if (existing.exists && previous != target.id) return false;
@@ -169,6 +175,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     }
   }
 
+  // FV | Delete the selected plan
   Future<void> deletePlan(String id) async {
     await (widget.firestore ?? FirebaseFirestore.instance)
         .collection('plans')
@@ -182,6 +189,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     }
   }
 
+  // FV | Confirm plan deletion
   void confirmDelete(String id, String name) {
     showDialog(
       context: context,
@@ -321,6 +329,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     );
   }
 
+  // FV | Show the plan editor
   Widget formBox() {
     return Container(
       width: 295,
@@ -400,6 +409,7 @@ class _AdminPlansScreenState extends State<AdminPlansScreen> {
     );
   }
 
+  // FV | Display plan details
   Widget planCard({
     required String id,
     required Map<String, dynamic> data,

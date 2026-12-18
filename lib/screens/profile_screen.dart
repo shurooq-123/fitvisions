@@ -106,6 +106,7 @@ class ProfileScreen extends StatelessWidget {
                                           builder: (_) =>
                                               const AiAssistanceScreen(
                                                   recommendations: true)))),
+                              // FV | Show language and theme settings
                               const AppearanceSwitch(),
                               const LanguageSelector(),
                               menu(context, Icons.info_outline, 'About Us',
@@ -132,6 +133,7 @@ class ProfileScreen extends StatelessWidget {
                   context, const Color(0xFFEAD7DF), const Color(0xFF624554))),
           borderRadius: BorderRadius.circular(20)),
       child: Column(children: children));
+  // FV | Open subscription details
   Future<void> showSubscriptionDetails(BuildContext context,
       {bool showPayment = false}) {
     return showDialog<void>(

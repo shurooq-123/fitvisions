@@ -17,6 +17,7 @@ Future<Uint8List> buildReportPdf(
       : selected == 'Feedback'
           ? ['Date', 'Account', 'Rating', 'Feedback']
           : ['Date', 'Account', 'Activity'];
+  // FV | Format report rows for the selected category
   final rows = records.map((d) {
     if (selected == 'Subscriptions and payments') {
       final created = d['createdAt'];

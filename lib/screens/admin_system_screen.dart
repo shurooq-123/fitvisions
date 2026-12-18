@@ -39,6 +39,7 @@ class AdminSystemScreen extends StatelessWidget {
                       style:
                           TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 30),
+                  // FV | Show subscription plans first
                   const AppText('Subscription Plans',
                       style: TextStyle(fontSize: 20)),
                   const SizedBox(height: 16),
@@ -112,6 +113,7 @@ class _FeedbackPage extends StatefulWidget {
 class _FeedbackPageState extends State<_FeedbackPage> {
   bool newest = true;
   int rating = 0;
+  // FV | Load feedback from Firestore
   late final feed = (widget.firestore ?? FirebaseFirestore.instance)
       .collection('feedback')
       .snapshots();
@@ -145,6 +147,7 @@ class _FeedbackPageState extends State<_FeedbackPage> {
         ])));
   }
 
+  // FV | Build the filtered feedback list
   Widget feedbackList(bool newest) {
     return StreamBuilder<QuerySnapshot>(
       stream: feed,
@@ -159,6 +162,7 @@ class _FeedbackPageState extends State<_FeedbackPage> {
           );
         }
 
+        // FV | Filter by star rating
         final feedbacks = snapshot.data!.docs
             .where((doc) =>
                 rating == 0 ||
@@ -187,6 +191,7 @@ class _FeedbackPageState extends State<_FeedbackPage> {
           );
         }
 
+        // FV | Count unique reviewers separately
         final ratings = <int>[];
         final people = <String>{};
         for (final doc in feedbacks) {
@@ -203,6 +208,7 @@ class _FeedbackPageState extends State<_FeedbackPage> {
                   child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(children: [
+                        // FV | Calculate the average rating
                         Text(
                             '${tr("Average rating")}  ${(ratings.reduce((a, b) => a + b) / ratings.length).toStringAsFixed(2)} / 5',
                             style: Theme.of(context).textTheme.titleLarge),

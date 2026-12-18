@@ -30,6 +30,7 @@ class AdminPaymentsScreen extends StatelessWidget {
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
+                // FV | Filter demo payment records
                 final rows = snapshot.data!.docs
                     .where((d) => ['pending', 'demo_active', 'paid']
                         .contains(d.data()['status']))
@@ -40,6 +41,7 @@ class AdminPaymentsScreen extends StatelessWidget {
                       .compareTo((a.data()['createdAt'] as Timestamp?)
                               ?.millisecondsSinceEpoch ??
                           0));
+                // FV | Sum the displayed payments
                 final total = rows.fold<double>(
                     0,
                     (runningTotal, d) =>

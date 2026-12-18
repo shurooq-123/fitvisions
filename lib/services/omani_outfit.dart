@@ -105,6 +105,7 @@ const femaleRegionalOutfits = [
 
 const traditionalOmaniClothes = 'Traditional Omani clothes';
 
+// FV | Find matching outfit photos
 List<String> omaniReferencePaths(bool male, Map<String, String> answers) {
   if (!male) return [];
   final mussar = answers['Headwear'] == 'Kumma with Mussar';
@@ -118,6 +119,7 @@ List<String> omaniReferencePaths(bool male, Map<String, String> answers) {
   ];
 }
 
+// FV | Describe the selected Omani outfit
 String omaniOutfitInstructions(bool male, Map<String, String> answers) {
   if (!male) {
     final accessories = <String>[];
@@ -247,6 +249,7 @@ const regionalOutfitReferences = <RegionalOutfitReference>[
 ];
 
 // Product-stage instructions deliberately contain no wearer or jewellery.
+// FV | Prepare instructions for the mannequin
 String omaniProductInstructions(bool male, Map<String, String> answers) {
   final cut = male
       ? omaniOutfitInstructions(true, answers)
@@ -267,6 +270,7 @@ String omaniProductInstructions(bool male, Map<String, String> answers) {
   return 'CLOTHING PRODUCT ONLY. $cut ${male ? '' : threadRules} MANDATORY REGIONAL IDENTITY: follow the supplied Omani reference, not a generic South Asian outfit. Do not substitute a Pakistani shalwar kameez, Indian kurta, sari, lehenga or anarkali. Do not add their collars, cuts, trouser shape or scarf draping. ${male ? '' : answers['Outfit type'] == traditionalOmaniClothes ? 'Preserve the rectangular elongated embroidered chest panel, knee-length hem, fitted embroidered sirwal ankles and embroidered lihaf with its reference drape.' : answers['Outfit type'] == dhofariClothes ? 'Preserve the loose velvet body, front hem at the ankle bones and visible long rear train.' : 'Preserve the long flowing mukhawar and matching scarf.'} Copy garment construction and embroidery placement from the supplied reference, ${male ? 'applying the selected fabric and colours.' : 'preserving the reference textile and changing only the selected fabric and embroidery colours.'} Mandatory embroidery is always present; never simplify or remove it. Ignore reference faces, bodies, jewellery, phones, text and backgrounds. ${designMannequinInstructions(male)} No jewellery. Photorealistic textile product photography.';
 }
 
+// FV | Match the sirwal and lihaf colors
 String omaniLihafInstructions(Map<String, String> answers) {
   final colour = answers['Sirwal and lihaf colour'];
   return '${colour == null || colour == 'No preference' ? 'Choose a coordinated colour for both sirwal and lihaf.' : 'Both sirwal and lihaf must be $colour, independently of the dishdasha colour.'} '
@@ -274,12 +278,14 @@ String omaniLihafInstructions(Map<String, String> answers) {
       'The Omani lihaf MUST be embroidered, never plain: preserve the reference decorative embroidered border and scattered motifs, with coordinated metallic detailing. Follow the supplied Omani reference images for the three-piece construction and embroidery placement.';
 }
 
+// FV | Describe Breesam silk and beadwork
 const omaniBreesamDetails =
     'WOMENS OMANI REFERENCE DETAILS: vivid richly patterned Breesam silk with visible lustre and woven floral/arabesque decoration across the fabric, never plain matte fabric. '
     'Preserve the elongated decorated chest panel, raised SHAK beads/crystals on chest and cuffs, the ornate lower dishdasha border, fitted sirwal ankle panels with dense geometric embroidery, and the embroidered lihaf border and scattered motifs. '
     'Sirwal and lihaf have EXACTLY the same base hue and shade. Keep the knee-length dishdasha and both separate sirwal legs visible. These womens details never apply to mens dishdasha.';
 
 // Construction constraints are shared by product design and virtual try-on.
+// FV | Specify the Dhofari hem and train
 const dhofariConstruction =
     'DHOFARI CONSTRUCTION ONLY: one continuous loose velvet dress, NOT a tunic-and-trousers set. '
     'NO visible trousers, sirwal, leggings, trouser cuffs or separate pant legs. '
@@ -288,11 +294,13 @@ const dhofariConstruction =
     'Preserve the embroidered patterned border along the entire lower hem and train edge, '
     'as well as chest and sleeve-cuff embroidery. The bottom border must be visible, not plain or cropped. '
     'Follow the full-length Dhofari reference silhouette; do not borrow the Omani three-piece construction.';
+// FV | Place Mukhawar beadwork on the chest and cuffs
 const mukhawarConstruction =
     'MUKHAWAR CONSTRUCTION ONLY: one long flowing dress with a continuous skirt, '
     'NO visible sirwal, trousers, leggings or separate pant legs, and no Dhofari rear train. '
     'Preserve the reference fabric and prominent SHAK beadwork: dense raised floral crystals, beads and sequins around the neckline in a long chest panel, repeated on broad sleeve cuffs. This is sewn garment decoration, not removable jewellery; retain it even when jewellery is excluded. Keep the same motif placement and density as the supplied mukhawar beadwork reference, with a coordinated sheila. Do not substitute plain printed flowers for the raised chest and cuff beadwork.';
 
+// FV | Keep kumma embroidery separate from mussar colors
 String omaniHeadwearColours(Map<String, String> answers) {
   final kumma = answers['Kumma colour'];
   final mussar = answers['Mussar colour'];

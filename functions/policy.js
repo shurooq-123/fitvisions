@@ -5,6 +5,7 @@ function addMonths(date, months) {
   const day = result.getUTCDate(); result.setUTCDate(1);
   result.setUTCMonth(result.getUTCMonth() + months);
   const last = new Date(Date.UTC(result.getUTCFullYear(), result.getUTCMonth()+1,0)).getUTCDate();
+  // FV | Clamp the renewal date to the last valid day
   result.setUTCDate(Math.min(day,last)); return new Date(result.getTime() - offset);
 }
 function duration(record) {

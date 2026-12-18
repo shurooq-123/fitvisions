@@ -6,6 +6,7 @@ class AvatarGenerationNavigation {
   static Route<dynamic>? _route;
   static Route<dynamic>? get route => _route?.isActive == true ? _route : null;
 
+  // FV | Keep the active generation screen
   static void retain(Route<dynamic>? route) => _route = route;
   static void release(Route<dynamic>? route) {
     if (identical(_route, route)) _route = null;
@@ -13,6 +14,7 @@ class AvatarGenerationNavigation {
 
   static bool keep(Route<dynamic> candidate) => identical(candidate, route);
 
+  // FV | Return to the pending avatar
   static bool resume(BuildContext context) {
     final saved = route;
     if (saved == null || saved.navigator != Navigator.of(context)) return false;

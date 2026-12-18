@@ -17,6 +17,7 @@ class AccountHeader extends StatelessWidget {
     return ValueListenableBuilder<String?>(
         valueListenable: RouteVisibility.currentRoute,
         builder: (context, route, _) =>
+            // FV | Hide account controls on public screens
             RouteVisibility.publicRoutes.contains(route)
                 ? const SizedBox.shrink()
                 : _signedInHeader(context));
@@ -89,6 +90,7 @@ class AccountHeader extends StatelessWidget {
                                 builder: (_, snapshot) {
                                   final count = snapshot.data?.docs
                                           .where(
+                                              // FV | Count unread notifications
                                               (d) => d.data()['read'] != true)
                                           .length ??
                                       0;

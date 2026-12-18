@@ -2,6 +2,7 @@ import {firebaseAccessToken} from './recovery.mjs';
 import {listDocuments, decode, reminderFor, saveNotice} from './notification-worker.mjs';
 const base='https://firestore.googleapis.com/v1/projects/fitvisions-33e6d/databases/(default)/documents';
 let busy=false;
+// FV | Check whether an expiry email is due
 export function expiryMail(records,now=new Date()) {
  const due=reminderFor(records,now);
  if(!due || due.expired || due.period.end-now>2*86400000)return null;

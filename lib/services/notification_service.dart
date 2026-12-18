@@ -21,6 +21,7 @@ class NotificationService {
   static OverlayEntry? _banner;
   static Timer? _bannerTimer;
 
+  // FV | Dismiss the banner and cancel its timer
   static void dismissBanner() {
     _bannerTimer?.cancel();
     _bannerTimer = null;
@@ -29,6 +30,7 @@ class NotificationService {
     _banner = null;
   }
 
+  // FV | Show a banner at the top
   static void showBanner(String message,
       {String? notificationId, VoidCallback? onTap}) {
     final overlay = navigator.currentState?.overlay;
@@ -95,9 +97,11 @@ class NotificationService {
                   )),
             ));
     overlay.insert(_banner!);
+    // FV | Hide the banner after four seconds
     _bannerTimer = Timer(const Duration(seconds: 4), dismissBanner);
   }
 
+  // FV | Listen for incoming notifications
   static Future<void> start() async {
     FirebaseMessaging.onBackgroundMessage(backgroundNotification);
     AppLanguage.locale.addListener(() {
@@ -116,6 +120,7 @@ class NotificationService {
       }
     }
 
+    // FV | Handle a notification tap from the background
     FirebaseMessaging.onMessageOpenedApp.listen(open);
     final initial = await FirebaseMessaging.instance.getInitialMessage();
     if (initial != null) {
@@ -146,6 +151,7 @@ class NotificationService {
     });
   }
 
+  // FV | Save the device token for this user
   static Future<void> _saveToken(String token) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
@@ -162,6 +168,7 @@ class NotificationService {
     });
   }
 
+  // FV | Request notification permissions
   static Future<void> enable() async {
     try {
       final permission = await FirebaseMessaging.instance.requestPermission();

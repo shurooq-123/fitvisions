@@ -20,11 +20,13 @@ class AppearanceSwitch extends StatelessWidget {
                 avatar: const Icon(Icons.light_mode_outlined),
                 label: const AppText('Light'),
                 selected: !dark,
+                // FV | Switch to light mode
                 onSelected: (_) => Appearance.setDark(false)),
             ChoiceChip(
                 avatar: const Icon(Icons.dark_mode_outlined),
                 label: const AppText('Dark'),
                 selected: dark,
+                // FV | Switch to dark mode
                 onSelected: (_) => Appearance.setDark(true)),
           ])),
     );

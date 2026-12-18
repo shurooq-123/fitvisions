@@ -129,6 +129,7 @@ class _MeasurementIllustrationState extends State<MeasurementIllustration> {
 // Illustrative adult ranges, not a garment manufacturer's sizing standard.
 const sizeRows = bodySizeRows;
 
+// FV | Suggest a clothing size
 String suggestedSize(Map<String, String> measurements) {
   final chest = double.tryParse(measurements['Chest'] ?? '');
   final waist = double.tryParse(measurements['Waist'] ?? '');
@@ -146,6 +147,7 @@ String suggestedSize(Map<String, String> measurements) {
   return 'Outside this example chart: check extended or custom sizes. Keep your actual measurements.';
 }
 
+// FV | Check measurement limits
 bool validMeasurements(Map<String, String> values) =>
     validAvatarMeasurements(values);
 
@@ -354,6 +356,7 @@ class _BodyMeasurementsState extends State<BodyMeasurements> {
     }
   }
 
+  // FV | Return updated measurements
   void emit() {
     final values = <String, String>{
       for (final key in fields.keys) key: centimetres[key]?.toString() ?? '',
@@ -361,6 +364,7 @@ class _BodyMeasurementsState extends State<BodyMeasurements> {
     widget.onChanged(values);
   }
 
+  // FV | Update the value in centimeters
   void setCentimetres(String key, double value) {
     previousValues[key] = centimetres[key];
     centimetres[key] = value;

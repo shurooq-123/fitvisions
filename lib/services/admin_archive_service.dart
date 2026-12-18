@@ -6,6 +6,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 
 class AdminArchiveService {
   static Future<void> archive(String uid) async {
+    // FV | Choose the cloud or local archive service
     if (!kDebugMode) {
       await FirebaseFunctions.instance
           .httpsCallable('archiveUser')

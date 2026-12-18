@@ -7,6 +7,7 @@ const confirmationPage = 'https://fitvisions-33e6d-confirm.web.app/';
 const lifetime = 15 * 60 * 1000;
 const requests = new Map();
 
+// FV | Check whether the email domain accepts mail
 export async function acceptsMailDomain(email) {
   const domain = email.split('@')[1];
   try {
@@ -45,6 +46,7 @@ function actionUrl(id, proof, decision) {
   return url.href;
 }
 
+// FV | Prepare the registration request
 export async function prepareRegistration(email, requestId) {
   const signInLink = await registrationSignInLink(email, requestId);
   const id = randomBytes(16).toString('hex');
@@ -68,6 +70,7 @@ export async function prepareRegistration(email, requestId) {
   };
 }
 
+// FV | Read the registration decision
 export async function registrationStatus(requestId) {
   const entry = requests.get(requestId);
   if (!entry || entry.expires <= Date.now()) return {status: 'expired'};

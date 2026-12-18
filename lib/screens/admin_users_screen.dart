@@ -17,6 +17,7 @@ class AdminUsersScreen extends StatefulWidget {
 }
 
 class _AdminUsersScreenState extends State<AdminUsersScreen> {
+  // FV | Check active plans before archiving
   Future<void> deleteUser(String id) async {
     try {
       final payments = await (widget.firestore ?? FirebaseFirestore.instance)
@@ -50,6 +51,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     }
   }
 
+  // FV | Confirm account archiving
   void confirmDelete(String id, String name) {
     showDialog(
       context: context,
@@ -82,6 +84,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   Widget build(BuildContext context) => AdminUserSubscriptionsScreen(
         firestore: widget.firestore ?? FirebaseFirestore.instance,
         archive: confirmDelete,
+        // FV | Open the selected user's history
         viewHistory: (id, name) => Navigator.push(
             context,
             accountRoute(

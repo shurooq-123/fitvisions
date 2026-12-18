@@ -20,6 +20,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Uint8List? pdf;
   String selected = 'Activity';
   String? get filterUid => widget.userId;
+  // FV | Collect report data
   Future<void> generate() async {
     setState(() {
       busy = true;
@@ -57,6 +58,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             .compareTo(
                 (a['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0));
       final targetProfile = filterUid == null ? null : (await db.collection('users').doc(filterUid).get(const GetOptions(source: Source.server))).data();
+      // FV | Generate the PDF report
       final bytes = await buildReportPdf(
           selected: selected,
           name: widget.userName ?? name,
@@ -94,6 +96,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         });
   }
 
+  // FV | Display report options
   Widget reportContent(BuildContext context) => PrototypePage(
       nav: false,
       title:

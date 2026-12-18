@@ -13,6 +13,7 @@ oauth.refreshHandler=async()=>({access_token:await firebaseAccessToken(),expiry_
 const db=new Firestore({projectId:'fitvisions-33e6d',auth:new GoogleAuth({authClient:oauth})}),auth=getAuth();
 http.createServer(async(req,res)=>{
  const reply=(status,error)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(error?{error}:{archived:true}));};
+ // FV | Accept archive requests only
  if(req.url!=='/archive' || req.method!=='POST' || req.headers.origin)return reply(403,'Forbidden');
  try {
   let claims;try {claims=await auth.verifyIdToken((req.headers.authorization??'').replace(/^Bearer /,''),true);}catch{return reply(401,'Please sign in again.');}

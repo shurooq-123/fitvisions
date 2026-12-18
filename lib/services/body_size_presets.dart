@@ -12,6 +12,7 @@ const bodySizeRows = <List<String>>[
 ];
 
 // Fixed FitVisions avatar presets: chest, waist, hips, shoulder width in cm.
+// FV | Define avatar sizes from XS to 5XL
 const avatarSizeRows = <List<String>>[
   ['XS', '81', '63', '87', '36'],
   ['S', '87', '69', '93', '38'],
@@ -35,6 +36,7 @@ double _presetValue(String cell) {
   return (bounds.first + bounds.last) / 2;
 }
 
+// FV | Convert a size into measurements
 Map<String, String> bodySizePreset(String size, double heightCm) {
   final row = bodySizeRows.firstWhere((row) => row.first == size);
   return {
@@ -44,6 +46,7 @@ Map<String, String> bodySizePreset(String size, double heightCm) {
   };
 }
 
+// FV | Set measurement limits in centimeters
 const measurementLimits = <String, (double, double)>{
   'Height': (50, 250),
   'Chest': (81, 140),
@@ -51,6 +54,7 @@ const measurementLimits = <String, (double, double)>{
   'Hips': (87, 146),
   'Shoulders': (36, 56.5),
 };
+// FV | Explain invalid measurements
 String? measurementError(String key, String? raw) {
   final range = measurementLimits[key];
   if (range == null || (key == 'Shoulders' && (raw ?? '').trim().isEmpty))
@@ -68,6 +72,7 @@ bool completeBodyMeasurements(Map<String, String> values) => [
       'Waist',
       'Hips'
     ].every((key) => measurementError(key, values[key]) == null);
+// FV | Check all required measurements
 bool validAvatarMeasurements(Map<String, String> values) =>
     completeBodyMeasurements(values) &&
     measurementError('Shoulders', values['Shoulders']) == null;

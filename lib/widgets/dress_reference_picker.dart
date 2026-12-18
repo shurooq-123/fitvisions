@@ -23,6 +23,7 @@ class _DressReferencePreviewState extends State<DressReferencePreview> {
   @override
   void didUpdateWidget(covariant DressReferencePreview oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // FV | Reload the selected reference
     if (oldWidget.reference.id != widget.reference.id) {
       bytes = widget.reference.imageBytes();
     }
@@ -43,6 +44,7 @@ class _DressReferencePreviewState extends State<DressReferencePreview> {
           }));
 }
 
+// FV | Open the dress reference picker
 Future<DressReference?> chooseDressReference(
     BuildContext context, Map<String, String> answers) async {
   final references = rankedDressReferences(answers);

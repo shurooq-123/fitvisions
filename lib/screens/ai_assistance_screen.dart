@@ -69,6 +69,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
     }
   }
 
+  // FV | Restore saved recommendations
   Future<void> loadProfile() async {
     try {
       owner = FirebaseAuth.instance.currentUser?.uid;
@@ -150,6 +151,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
   }
 
   // Only navigate to known app destinations, never to URLs returned by AI.
+  // FV | Link replies to relevant screens
   Widget answerLink(String question, String answer) {
     final ar = AppLanguage.locale.value.languageCode == 'ar';
     Widget link(String en, String arabic, String route) => TextButton.icon(
@@ -209,6 +211,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         const SizedBox.shrink();
   }
 
+  // FV | Answer subscription questions from account data
   Future<String?> planAnswer(String question) async {
     if (widget.recommendations || widget.request != null) return null;
     final ar = AppLanguage.locale.value.languageCode == 'ar';
@@ -251,6 +254,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
     }
   }
 
+  // FV | Download a recommended outfit
   Future<void> saveLook(Uint8List bytes) async {
     var message = 'Could not save the image.';
     try {
@@ -279,6 +283,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
 
   Future<void> send() async {
     if (busy || loadingProfile) return;
+    // FV | Require a skin tone for recommendations
     if (widget.recommendations && !skinTones.contains(skinTone)) {
       setState(() => error = 'Please select your skin tone.');
       return;
@@ -306,12 +311,15 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
       {'role': 'user', 'content': text}
     ];
     try {
+      // FV | Check plan data before asking AI
       final localAnswer = await planAnswer(text);
       final answer = localAnswer ??
           await (widget.request ?? AiGenerationService.assistance)(
+              // FV | Choose chat or recommendations
               widget.recommendations ? '/recommendations' : '/chat', {
             'language': AppLanguage.locale.value.languageCode,
             if (widget.recommendations) ...{
+              // FV | Send measurements only for avatar recommendations
               if (!widget.designRecommendations) 'measurements': measurements,
               'recommendationMode':
                   widget.designRecommendations ? 'design' : 'avatar',
@@ -344,6 +352,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                   .toList(),
           });
       if (!mounted) return;
+      // FV | Parse suggested looks
       final looks = widget.recommendations
           ? RecommendationLook.parse(answer)
           : <RecommendationLook>[];
@@ -376,6 +385,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
           FirebaseAuth.instance.currentUser?.uid == owner) {
         recommendedAt = DateTime.now().toIso8601String();
         try {
+          // FV | Save recommendations to history
           await AppDataService.saveRecommendation(
                   design: widget.designRecommendations,
                   images: visuals,
@@ -503,6 +513,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
             ],
             if (!widget.recommendations && messages.isEmpty)
               Wrap(spacing: 8, children: [
+                // FV | Show suggested questions
                 for (final q in [
                   'How can I create my avatar?',
                   'How can I try on clothes virtually?',

@@ -19,6 +19,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   final passwordController = TextEditingController();
   bool loading = false;
 
+  // FV | Check admin access
   Future<void> login() async {
     if (loading) return;
     if (!AuthService.isValidEmail(emailController.text) ||
@@ -103,6 +104,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                               fillColor: AppColors.field(context),
                               contentPadding: prototypeFieldPadding,
                               border: prototypeFieldBorder,
+                              // FV | Label the password visibility button
                               suffixIcon: IconButton(
                                   tooltip: tr(hidePassword
                                       ? 'Show password'
@@ -120,6 +122,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                           child: TextButton(
                               onPressed: () =>
                                   Navigator.pushNamed(context, '/adminForgot'),
+                              // FV | Show the password reset link
                               child: AppText('Forgot Password?',
                                   style: TextStyle(
                                       color: AppColors.ink(

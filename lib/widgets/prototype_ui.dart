@@ -76,6 +76,7 @@ class PrototypeNav extends StatelessWidget {
               unselectedLabelStyle:
                   const TextStyle(fontWeight: FontWeight.normal, fontSize: 12),
               type: BottomNavigationBarType.fixed,
+              // FV | Handle bottom navigation taps
               onTap: (i) {
                 final route =
                     ['/home', '/profile', '/history', '/helpSupport'][i];

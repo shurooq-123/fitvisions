@@ -7,6 +7,7 @@ class SubscriptionAccess {
       : amount == 3
           ? 1
           : 0;
+  // FV | Read the plan duration
   static int planMonths(Map<String, dynamic> plan) {
     final explicit = plan['durationMonths'];
     if (explicit is int && explicit >= 1 && explicit <= 120) return explicit;
@@ -19,6 +20,7 @@ class SubscriptionAccess {
     return months((plan['price'] as num?) ?? (plan['amount'] as num?) ?? 0);
   }
 
+  // FV | Handle shorter months when calculating expiry
   static DateTime expiry(DateTime start, int months) {
     final last = DateTime(start.year, start.month + months + 1, 0).day;
     final construct = start.isUtc ? DateTime.utc : DateTime.new;
@@ -33,6 +35,7 @@ class SubscriptionAccess {
         start.microsecond);
   }
 
+  // FV | Check payment status and expiry
   static Map<String, dynamic>? active(Iterable<Map<String, dynamic>> records,
       {DateTime? now}) {
     final time = now ?? DateTime.now();

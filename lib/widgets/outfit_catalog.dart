@@ -64,6 +64,7 @@ final outfitReferences = <OutfitReference>[
         'Chef jacket, apron, trousers and chef hat'),
   ],
 ];
+// FV | Filter outfits by category and gender
 List<OutfitReference> outfitsFor(String category, String gender) =>
     outfitReferences
         .where((item) => item.category == category && item.gender == gender)

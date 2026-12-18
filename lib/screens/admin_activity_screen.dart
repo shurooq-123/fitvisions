@@ -45,12 +45,14 @@ class _AdminFeedbackBellState extends State<AdminFeedbackBell> {
       setState(() {
         known = ids;
         if (viewing) read.addAll(ids);
+        // FV | Count unread feedback
         unread = ids.difference(read).length;
       });
       if (viewing) {
         persistRead();
       } else if (fresh.isNotEmpty) {
         final item = snapshot.docs.firstWhere((d) => fresh.contains(d.id));
+        // FV | Open new feedback from the banner
         NotificationService.showBanner(tr('Received feedback'), onTap: () {
           if (mounted) open(item);
         });
@@ -60,6 +62,7 @@ class _AdminFeedbackBellState extends State<AdminFeedbackBell> {
     });
   }
 
+  // FV | Save read status for this admin
   Future<void> persistRead() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
@@ -69,6 +72,7 @@ class _AdminFeedbackBellState extends State<AdminFeedbackBell> {
   Future<void> showInbox() async {
     setState(() {
       viewing = true;
+      // FV | Mark current feedback as read
       if (known != null) read.addAll(known!);
       unread = 0;
     });
@@ -84,6 +88,7 @@ class _AdminFeedbackBellState extends State<AdminFeedbackBell> {
     }
   }
 
+  // FV | Open the selected feedback
   void open(ActivityDoc doc) {
     if (!mounted) return;
     if (read.add(doc.id)) {
@@ -128,6 +133,7 @@ class AdminActivityScreen extends StatefulWidget {
 
 class _AdminActivityScreenState extends State<AdminActivityScreen> {
   int limit = 25;
+  // FV | Listen for feedback updates
   Stream<QuerySnapshot<Map<String, dynamic>>> load() => widget.db
       .collection('feedback')
       .orderBy('createdAt', descending: true)

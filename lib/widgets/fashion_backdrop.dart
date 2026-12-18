@@ -7,6 +7,7 @@ class FashionBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    // FV | Place content over the shared background
     return Stack(fit: StackFit.expand, children: [
       Positioned.fill(
           child:

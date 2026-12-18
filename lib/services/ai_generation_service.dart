@@ -10,12 +10,14 @@ class AiGenerationService {
   static const localEndpoint = String.fromEnvironment('FITVISIONS_AI_URL');
   static bool get cloudEnabled =>
       Uri.tryParse(cloudEndpoint)?.scheme == 'https';
+  // FV | Choose the cloud or local AI endpoint
   static String get endpoint => cloudEnabled ? cloudEndpoint : localEndpoint;
   static const session = String.fromEnvironment('FITVISIONS_AI_SESSION');
   static bool get available =>
       cloudEnabled ||
       (kDebugMode && endpoint == 'http://127.0.0.1:8787' && session.isNotEmpty);
 
+  // FV | Resize a reference for upload
   static Future<String> reference(Uint8List bytes) async {
     final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
     final descriptor = await ui.ImageDescriptor.encoded(buffer);
@@ -36,6 +38,7 @@ class AiGenerationService {
     return base64Encode(png.buffer.asUint8List());
   }
 
+  // FV | Request an outfit image
   static Future<Uint8List> generate(String prompt, List<Uint8List> images,
       {int? seed}) async {
     final refs = <String>[];
@@ -54,6 +57,7 @@ class AiGenerationService {
         .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), ''));
   }
 
+  // FV | Test a specific image model
   static Future<Uint8List> generateCandidate(
       String prompt, List<String> references, String model) async {
     final data = await _post('/generate', {
@@ -73,6 +77,7 @@ class AiGenerationService {
         .replaceFirst(RegExp(r'^data:image/[^;]+;base64,'), ''));
   }
 
+  // FV | Send chat or recommendation requests
   static Future<String> assistance(
       String path, Map<String, dynamic> input) async {
     if (!['/chat', '/recommendations'].contains(path))
@@ -84,11 +89,13 @@ class AiGenerationService {
     return answer;
   }
 
+  // FV | Check the face photo
   static Future<bool> validFacePhoto(Uint8List photo) async {
     final data = await _post('/face-check', {'image': await reference(photo)});
     return data['valid'] == true;
   }
 
+  // FV | Identify clothing and separate pieces
   static Future<({String category, bool twoPiece})> inspectClothing(
       Uint8List photo) async {
     final data =
@@ -110,6 +117,7 @@ class AiGenerationService {
   static Future<String> clothingCategory(Uint8List photo) async =>
       (await inspectClothing(photo)).category;
 
+  // FV | Estimate skin tone
   static Future<String> estimateSkin(Uint8List photo) async {
     final data = await _post('/skin-tone', {'image': await reference(photo)});
     final tone = data['tone'];
@@ -119,6 +127,7 @@ class AiGenerationService {
     return tone as String;
   }
 
+  // FV | Send the request and handle errors
   static Future<Map<String, dynamic>> _post(
       String path, Map<String, dynamic> body) async {
     if (!available) {

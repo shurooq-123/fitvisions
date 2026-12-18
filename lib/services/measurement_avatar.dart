@@ -58,6 +58,7 @@ class MeasurementAvatar {
   final garmentTop = <AvatarTriangle>[];
   final garmentBottom = <AvatarTriangle>[];
   double get height => dimensions['Height']!;
+  // FV | Measure the ring circumference
   static double perimeter(List<AvatarPoint> loop) {
     double sum = 0;
     for (var i = 0; i < loop.length; i++) {
@@ -66,6 +67,7 @@ class MeasurementAvatar {
     return sum;
   }
 
+  // FV | Build a ring for the target measurement
   List<AvatarPoint> ring(double y, double circumference,
       {double x = 0, double z = 0, double? ratio}) {
     final r = ratio ?? depthRatio;
@@ -79,6 +81,7 @@ class MeasurementAvatar {
         .toList();
   }
 
+  // FV | Connect rings into a body surface
   void loft(List<List<AvatarPoint>> rings, {List<AvatarTriangle>? surface}) {
     final faces = surface ?? triangles;
     for (var j = 0; j < rings.length - 1; j++) {
@@ -108,6 +111,7 @@ class MeasurementAvatar {
     ];
   }
 
+  // FV | Build the body from measurements
   void _build() {
     final h = height,
         chest = dimensions['Chest']!,
@@ -151,6 +155,7 @@ class MeasurementAvatar {
         r = [for (final p in r) AvatarPoint(p.x * stretch, p.y, p.z)];
       }
       torso.add(r);
+      // FV | Locate the hips, waist and chest
       if (station[0] == .51) loops['Hips'] = r;
       if (station[0] == .59) loops['Waist'] = r;
       if (station[0] == .73) loops['Chest'] = r;
@@ -290,6 +295,7 @@ class MeasurementAvatar {
               ? (e.value.first - e.value[32]).length
               : perimeter(e.value)
       };
+  // FV | Export the mesh as OBJ
   String toObj() {
     final b = StringBuffer(
         '# FitVisions parametric mannequin; coordinates in centimetres\n');

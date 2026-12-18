@@ -22,6 +22,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final emailController = TextEditingController();
   bool loading = false;
 
+  // FV | Send a password reset link
   Future<void> sendResetLink() async {
     final email = emailController.text.trim();
     if (!AuthService.isValidEmail(email)) {
@@ -63,6 +64,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
+  // FV | Open a copied reset link
   Future<void> openCopiedResetLink() async {
     try {
       final clipboard = await Clipboard.getData(Clipboard.kTextPlain);

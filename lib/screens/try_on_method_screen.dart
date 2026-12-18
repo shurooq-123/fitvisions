@@ -22,6 +22,7 @@ class _TryOnMethodScreenState extends State<TryOnMethodScreen> {
   int selectedMethod = 0;
   late final Future<String?> userName = loadUserName();
 
+  // FV | Load the user's name
   Future<String?> loadUserName() async {
     if (Firebase.apps.isEmpty) return null;
     final user = FirebaseAuth.instance.currentUser;
@@ -41,6 +42,7 @@ class _TryOnMethodScreenState extends State<TryOnMethodScreen> {
     return user.displayName ?? user.email;
   }
 
+  // FV | Open the selected try-on method
   void continueToNextPage() {
     if (selectedMethod == 0) {
       ScaffoldMessenger.of(context).showSnackBar(

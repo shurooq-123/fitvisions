@@ -21,6 +21,7 @@ class LanguageSelector extends StatelessWidget {
                   ChoiceChip(
                       label: Text(entry.value),
                       selected: locale.languageCode == entry.key,
+                      // FV | Apply the selected language
                       onSelected: (_) => AppLanguage.set(entry.key)),
               ]),
             ]),

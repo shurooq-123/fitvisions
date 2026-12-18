@@ -1,4 +1,5 @@
 // Reviewed sources and limits: docs/recommendation-styling-research.md
+// FV | Suggest fabrics and cuts by body shape
 export const fabricAndCutGuidance = `
 FIT AND MATERIAL GUIDANCE: base fit suggestions on actual chest, waist, hip and height measurements,
 not size labels. Shoulder values are widths, not circumferences: never compare them directly to hip circumference.

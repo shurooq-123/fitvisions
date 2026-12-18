@@ -27,6 +27,7 @@ class FeedbackMessage extends StatelessWidget {
           Icon(Icons.chat_bubble_outline, color: AppColors.accent(context)),
           const SizedBox(width: 10),
           Expanded(
+              // FV | Display the reviewer's email
               child: Text('${data['email'] ?? 'User'}',
                   textDirection: TextDirection.ltr,
                   style: TextStyle(
@@ -43,6 +44,7 @@ class FeedbackMessage extends StatelessWidget {
                     (i) => Icon(i < rating ? Icons.star : Icons.star_border,
                         color: Colors.amber, size: 24)))),
         const SizedBox(height: 12),
+        // FV | Show the submission time
         if (data['createdAt'] case Timestamp time)
           Builder(builder: (context) {
             final date = time.toDate().toLocal();
@@ -57,6 +59,7 @@ class FeedbackMessage extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall),
         if (data['subject'] != null) Text('${data['subject']}'),
         SelectableText(
+            // FV | Read feedback from current or older records
             '${data['message'] ?? data['feedback'] ?? data['comment'] ?? data['details'] ?? tr('No comment')}',
             style: const TextStyle(
                 fontSize: 16, height: 1.45, fontWeight: FontWeight.normal)),

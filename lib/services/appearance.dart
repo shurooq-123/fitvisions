@@ -7,12 +7,14 @@ class Appearance {
   static const _key = 'fitvisions.darkMode';
   static final mode = ValueNotifier(ThemeMode.light);
 
+  // FV | Restore the saved theme
   static Future<void> load() async {
     final preferences = await SharedPreferences.getInstance();
     mode.value =
         preferences.getBool(_key) == true ? ThemeMode.dark : ThemeMode.light;
   }
 
+  // FV | Switch and save the theme
   static Future<void> setDark(bool dark) async {
     mode.value = dark ? ThemeMode.dark : ThemeMode.light;
     final preferences = await SharedPreferences.getInstance();

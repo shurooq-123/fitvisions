@@ -38,6 +38,7 @@ class _MeasurementAvatarScreenState extends State<MeasurementAvatarScreen> {
     super.dispose();
   }
 
+  // FV | Refresh the measured model
   bool updateModel() {
     if (!form.currentState!.validate()) return false;
     setState(() {
@@ -47,6 +48,7 @@ class _MeasurementAvatarScreenState extends State<MeasurementAvatarScreen> {
     return true;
   }
 
+  // FV | Save the updated measurements
   Future<void> save() async {
     if (!updateModel()) return;
     setState(() => busy = true);

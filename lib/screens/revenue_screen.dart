@@ -3,12 +3,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import '../services/app_language.dart';
 
+// FV | Convert dates to Oman time
 DateTime? omanDate(dynamic stamp) {
   if (stamp is! Timestamp) return null;
   final d = stamp.toDate().toUtc().add(const Duration(hours: 4));
   return DateTime(d.year, d.month, d.day, d.hour, d.minute, d.second);
 }
 
+// FV | Calculate the selected date range
 DateTimeRange? revenuePeriod(
     String period, DateTime anchor, DateTimeRange? custom) {
   final d = DateUtils.dateOnly(anchor);
@@ -41,6 +43,7 @@ class _RevenueState extends State<RevenueScreen> {
   String period = 'All dates', query = '';
   DateTime anchor = omanDate(Timestamp.now())!;
   DateTimeRange? custom;
+  // FV | Pick a reporting period
   Future<void> choose(String choice) async {
     final now = omanDate(Timestamp.now())!;
     if (choice == 'Custom range') {
@@ -80,6 +83,7 @@ class _RevenueState extends State<RevenueScreen> {
                     return const Center(child: CircularProgressIndicator());
                   final rows = snap.data!.docs.where((doc) {
                     final d = doc.data();
+                    // FV | Include eligible demo payments
                     if (!['pending', 'paid', 'demo_active']
                             .contains(d['status']) ||
                         d['amount'] is! num) return false;
@@ -119,6 +123,7 @@ class _RevenueState extends State<RevenueScreen> {
                         (sums[key] ?? 0) + (row.data()['amount'] as num);
                     counts[key] = (counts[key] ?? 0) + 1;
                   }
+                  // FV | Sum filtered payments
                   final total = rows.fold<num>(
                       0, (sum, row) => sum + (row.data()['amount'] as num));
                   return ListView.builder(

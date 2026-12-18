@@ -25,6 +25,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool hidePassword = true;
   bool loading = false;
 
+  // FV | Sign in and check the account role
   Future<void> login() async {
     if (loading) return;
     final email = emailController.text.trim();
@@ -156,6 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 8),
                         Align(
                           alignment: AlignmentDirectional.centerEnd,
+                          // FV | Open password recovery
                           child: TextButton(
                             onPressed: () {
                               Navigator.pushNamed(
@@ -274,6 +276,7 @@ class _LoginScreenState extends State<LoginScreen> {
         contentPadding: prototypeFieldPadding,
         border: prototypeFieldBorder,
         suffixIcon: IconButton(
+          // FV | Describe the password visibility action
           tooltip: tr(hidePassword ? 'Show password' : 'Hide password'),
           padding: EdgeInsets.zero,
           icon: Icon(

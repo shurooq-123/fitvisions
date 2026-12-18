@@ -36,6 +36,7 @@ Future<Uint8List> _png(ui.Image image) async {
   return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
 }
 
+// FV | Find the edges of the garment
 Future<ui.Rect> _clothingBounds(ui.Image image) async {
   final pixels = await image.toByteData();
   final width = image.width, height = image.height;
@@ -74,6 +75,7 @@ Future<ui.Rect> _clothingBounds(ui.Image image) async {
       (right + 1).toDouble(), (bottom + 1).toDouble());
 }
 
+// FV | Prepare the fabric texture
 Future<Uint8List> prepareAvatarMaterial(Uint8List? bytes, AvatarGarment garment,
     {ui.Color? overrideColour}) async {
   final source = bytes == null ? null : await _decode(bytes);
@@ -132,6 +134,7 @@ Future<Uint8List> prepareAvatarMaterial(Uint8List? bytes, AvatarGarment garment,
   }
 }
 
+// FV | Sample the trouser fabric
 Future<ui.Rect> _trouserPatch(ui.Image image, ui.Rect bounds) async {
   final pixels = await image.toByteData();
   final top = bounds.top + bounds.height * .62;
@@ -175,6 +178,7 @@ Future<ui.Rect> _trouserPatch(ui.Image image, ui.Rect bounds) async {
   return ui.Rect.fromLTRB(chosen - half, top, chosen + half, bottom);
 }
 
+// FV | Prepare the face reference
 Future<ui.Image?> prepareAvatarFace(String path) async {
   final source = await _decode(await File(path).readAsBytes());
   try {

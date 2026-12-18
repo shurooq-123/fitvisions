@@ -17,6 +17,7 @@ class CustomBackButton extends StatelessWidget {
         ),
         child: IconButton(
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          // FV | Return to the previous screen if available
           onPressed: () {
             Navigator.maybePop(context);
           },

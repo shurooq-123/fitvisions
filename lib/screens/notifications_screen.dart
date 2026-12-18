@@ -16,6 +16,7 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  // FV | Open the item linked to the notification
   void openItem(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final notice = doc.data();
     if (notificationTarget(doc.id) != null) {
@@ -43,6 +44,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   final seen = <String>{};
+  // FV | Mark visible notifications as read
   void markVisibleRead(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     final unread =
         docs.where((d) => d.data()['read'] != true && seen.add(d.id)).toList();
@@ -150,6 +152,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 if (widget.markRead != null) {
                                   await widget.markRead!(doc.id, !read);
                                 } else {
+                                  // FV | Toggle read status
                                   await doc.reference.update({'read': !read});
                                 }
                               } catch (_) {
@@ -173,6 +176,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       RegExp(r'^(generated|payment|renewal|reminder|expired)_([A-Za-z0-9_-]+)$')
           .firstMatch(id);
   if (match == null) return null;
+  // FV | Choose the history or payment record
   return (match[1] == 'generated' ? 'history' : 'payments', match[2]!);
 }
 
@@ -223,6 +227,7 @@ class _NoticeDetailState extends State<_NoticeDetail> {
                             : d['plan'] ?? '—',
                         style: Theme.of(context).textTheme.titleLarge),
                     if (date != null) Text(date.toString().split('.').first),
+                    // FV | Display the linked result
                     if (image)
                       d['previewBase64'] is String || d['imagePath'] is String
                           ? ZoomableResult(child: HistoryPreview(d))

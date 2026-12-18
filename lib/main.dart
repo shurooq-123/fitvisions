@@ -44,7 +44,9 @@ import 'screens/profile_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // FV | Initialize Firebase
   await Firebase.initializeApp();
+  // FV | Restore display preferences
   await Appearance.load();
   await AppLanguage.load();
 
@@ -69,6 +71,7 @@ class FitVisionsApp extends StatelessWidget {
             builder: (_, locale, __) => _buildApp(mode)),
       );
 
+  // FV | Apply the selected language and theme
   Widget _buildApp(ThemeMode mode) {
     return MaterialApp(
       navigatorKey: NotificationService.navigator,
@@ -101,6 +104,7 @@ class FitVisionsApp extends StatelessWidget {
         }
         return null;
       },
+      // FV | Map route names to screens
       routes: <String, WidgetBuilder>{
         '/helpSupport': (context) => const AiAssistanceScreen(),
         '/notifications': (context) => const NotificationsScreen(),

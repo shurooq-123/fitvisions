@@ -13,11 +13,13 @@ class EventNotificationService {
   static bool sending = false;
   static Timer? timer;
   static Future<void> start() async {
+    // FV | Retry pending notifications every 45 seconds
     timer ??= Timer.periodic(const Duration(seconds: 45), (_) => flush());
     FirebaseAuth.instance.authStateChanges().listen((_) => flush());
     await flush();
   }
 
+  // FV | Queue a notification by record ID
   static Future<void> enqueue(String kind, String id, String message) async {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
@@ -38,6 +40,7 @@ class EventNotificationService {
     }
   }
 
+  // FV | Send pending events for the current user
   static Future<void> flush() async {
     if (sending) return;
     final user = FirebaseAuth.instance.currentUser;

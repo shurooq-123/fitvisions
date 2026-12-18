@@ -38,6 +38,7 @@ class DressReference {
       : ['Wedding guest', 'Birthday', 'Other'];
   String get description =>
       '$id: $colour $length $cut dress; $neckline neckline; $sleeves; $style. Fabric appearance: $fabric (estimated from image).';
+  // FV | Score reference matches
   int score(Map<String, String> answers) {
     int score = 0;
     for (final pair in <String, String>{
@@ -102,6 +103,7 @@ DressReference? selectDesignDressReference(Map<String, String> answers) {
   return candidates.isEmpty ? null : candidates.first;
 }
 
+// FV | Set dress category rules
 String designCategoryInstructions(Map<String, String> answers) {
   final type = answers['Outfit type'] ?? 'outfit';
   final female = answers['Gender / clothing style'] == 'Female';
@@ -113,6 +115,7 @@ String designCategoryInstructions(Map<String, String> answers) {
       'Use user-selected fabric and colour; the reference guides garment construction, not wearer identity.';
 }
 
+// FV | Rank the closest dress references first
 List<DressReference> rankedDressReferences(Map<String, String> answers) {
   if (answers['Gender / clothing style'] != 'Female' ||
       (answers['Age group'] ?? '').startsWith('Child') ||

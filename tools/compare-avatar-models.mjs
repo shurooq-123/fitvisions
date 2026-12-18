@@ -3,6 +3,7 @@
 import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {createHash} from 'node:crypto';
+// FV | Read shared inputs for the model comparison
 const fixture=JSON.parse(await readFile(process.argv[2],'utf8'));
 const out=resolve(process.argv[3]??'output/avatar-model-comparison');
 await mkdir(out,{recursive:true});

@@ -10,6 +10,7 @@ initializeApp(); const db = getFirestore();
 function notice(uid,title,body,kind) {return {uid,title,body,kind,read:false,createdAt:FieldValue.serverTimestamp()};}
 
 // Prototype payments remain explicitly demo entitlements; this is not a bank charge.
+// FV | Activate a demo subscription after payment
 exports.activateDemoSubscription = onDocumentCreated('payments/{id}',async event => {
   const ref = event.data.ref;
   await db.runTransaction(async tx => {

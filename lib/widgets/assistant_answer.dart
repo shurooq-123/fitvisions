@@ -13,6 +13,7 @@ class AssistantAnswer extends StatelessWidget {
     var end = 0;
     for (final match in emphasis.allMatches(text)) {
       spans.add(TextSpan(text: text.substring(end, match.start)));
+      // FV | Highlight key words in the reply
       spans.add(TextSpan(
           text: match.group(1),
           style: TextStyle(

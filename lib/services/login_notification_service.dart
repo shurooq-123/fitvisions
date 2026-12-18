@@ -11,6 +11,7 @@ class LoginNotificationService {
     if (!cloudEnabled && !kDebugMode) return false;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
+      // FV | Get the signed-in user's token
       final token =
           await FirebaseAuth.instance.currentUser?.getIdToken(passwordChanged);
       if (token == null) return false;

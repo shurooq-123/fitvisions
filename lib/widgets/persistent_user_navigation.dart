@@ -16,6 +16,7 @@ class PersistentUserNavigation extends StatelessWidget {
         initialData: FirebaseAuth.instance.currentUser,
         builder: (_, auth) {
           final user = auth.data;
+          // FV | Hide user tabs when signed out
           if (user == null) return const SizedBox.shrink();
           return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
               stream: FirebaseFirestore.instance
@@ -23,6 +24,7 @@ class PersistentUserNavigation extends StatelessWidget {
                   .doc(user.uid)
                   .snapshots(),
               builder: (_, account) {
+                // FV | Check the account role before showing tabs
                 if (account.data?.data()?['role'] == 'admin')
                   return const SizedBox.shrink();
                 return ValueListenableBuilder<bool>(

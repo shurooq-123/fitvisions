@@ -11,6 +11,7 @@ class UserPreferences {
     }
   }
 
+  // FV | Read preferences for one account
   static Future<Map<String, dynamic>> read(String name,
       {String? accountId}) async {
     final uid = accountId ?? userId;
@@ -24,6 +25,7 @@ class UserPreferences {
     }
   }
 
+  // FV | Save preferences under the user ID
   static Future<void> write(String name, Map<String, dynamic> data,
       {String? accountId}) async {
     final uid = accountId ?? userId;

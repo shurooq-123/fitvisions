@@ -6,6 +6,7 @@ import '../l10n/arabic.dart';
 
 class AppLanguage {
   static final locale = ValueNotifier(const Locale('en'));
+  // FV | Restore the saved language
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     locale.value =
@@ -14,8 +15,10 @@ class AppLanguage {
 
   static Future<void> set(String code) async {
     if (code != 'ar' && code != 'en') return;
+    // FV | Switch the app language
     locale.value = Locale(code);
     final prefs = await SharedPreferences.getInstance();
+    // FV | Save the language on this device
     await prefs.setString('fitvisions.language', code);
     unawaited(RecentRecords.savePreferences(prefs)
         .catchError((Object e) => debugPrint('Preference sync pending')));
@@ -25,12 +28,14 @@ class AppLanguage {
     Localizations.localeOf(context);
   }
 
+  // FV | Rebuild widgets when the language changes
   static Widget observe(BuildContext context, Widget Function() build) {
     watch(context);
     return build();
   }
 }
 
+// FV | Translate messages and dynamic values
 String tr(String text) {
   final paragraphs = text.split('\n\n');
   if (paragraphs.length == 2 &&
@@ -49,6 +54,7 @@ String tr(String text) {
           : pieces[1];
   }
   if (AppLanguage.locale.value.languageCode != 'ar') return text;
+  // FV | Look up the Arabic translation
   final exact = arabic[text];
   if (exact != null) return exact;
   if (text.contains('\n')) return text.split('\n').map(tr).join('\n');

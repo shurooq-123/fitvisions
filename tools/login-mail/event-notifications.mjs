@@ -3,6 +3,7 @@ import {firebaseAccessToken} from './recovery.mjs';
 const base = 'https://firestore.googleapis.com/v1/projects/fitvisions-33e6d/databases/(default)/documents';
 const busy = new Set();
 const value = field => field?.stringValue ?? field?.integerValue ?? field?.doubleValue;
+// FV | Build a message for the saved event
 export function eventMessage(kind, record) {
   if (kind === 'generation') {
     if (!['avatar', 'clothes'].includes(record.kind)) throw new Error('Invalid generation');

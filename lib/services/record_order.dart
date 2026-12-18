@@ -7,5 +7,6 @@ int newestRecordFirst(Map<String, dynamic> a, Map<String, dynamic> b) {
     return value is Timestamp ? value.microsecondsSinceEpoch : 0;
   }
 
+  // FV | Compare newest records first
   return time(b).compareTo(time(a));
 }

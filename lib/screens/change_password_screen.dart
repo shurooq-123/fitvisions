@@ -27,6 +27,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool hideConfirm = true;
   bool loading = false;
 
+  // FV | Validate the new password
   Future<void> changePassword() async {
     final password = passwordController.text;
     final confirm = confirmController.text;
@@ -200,6 +201,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     );
   }
 
+  // FV | Toggle password visibility
   Widget passwordField({
     required TextEditingController controller,
     required bool hide,

@@ -80,6 +80,7 @@ class SubscriptionSummary extends StatelessWidget {
                     AppText('Expires on: ${timestamp('expiresAt')}',
                         textAlign: TextAlign.center),
                     const SizedBox(height: 8),
+                    // FV | Show remaining subscription days
                     AppText(
                         '${((sub['expiresAt'] as DateTime).difference(DateTime.now()).inSeconds / 86400).ceil().clamp(0, 99999)} ${tr('days remaining')}',
                         style: TextStyle(

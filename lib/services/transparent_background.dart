@@ -4,6 +4,7 @@ import 'dart:async';
 
 // Remove only matte pixels connected to the image edges, preserving enclosed detail.
 Future<Uint8List> removeStudioMatte(Uint8List source) async {
+  // FV | Decode the image for background removal
   final codec = await ui.instantiateImageCodec(source);
   final frame = await codec.getNextFrame();
   final image = frame.image;

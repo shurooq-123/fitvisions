@@ -10,6 +10,7 @@ export const messages = {
   login: ['تسجيل الدخول | Successful login', 'تم تسجيل الدخول إلى حسابك في FitVisions بنجاح.', 'You have successfully signed in to your FitVisions account.'],
   'password-changed': ['تغيير كلمة المرور | Password changed', 'تم تغيير كلمة المرور لحسابك في FitVisions بنجاح.', 'Your FitVisions account password has been changed successfully.'],
 };
+// FV | Validate cloud generation requests
 export function validateGeneration(data) {
   if (!data || typeof data.prompt !== 'string' || !data.prompt.trim()) throw new Failure(400, 'Design instructions are missing. Please select your outfit again.');
   // Regional construction, mannequin instructions and edit constraints are

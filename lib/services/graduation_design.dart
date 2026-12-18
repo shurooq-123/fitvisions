@@ -3,6 +3,7 @@ String graduationDesignInstructions(Map<String, String> answers) {
   final cap = answers['Graduation cap'] == 'Yes';
   final brooch = answers['Graduation brooch'] == 'Yes';
   final stole = answers['Graduation stole'] == 'Yes';
+  // FV | Keep the graduation gown plain and long-sleeved
   return 'ACADEMIC GRADUATION OUTFIT: a loose, long academic gown with full-length long sleeves, '
       'covering the arms. ${answers['Gown style'] == 'Open academic gown' ? 'Open front over a plain fully covering long-sleeved ${answers['Under-gown outfit'] ?? 'outfit'}, in ${answers['Under-gown colour'] ?? 'a coordinated colour'}. Keep this selected inner outfit visible through the open front.' : 'Closed academic gown with a plain front.'} '
       'Use ${answers['Fabric'] ?? 'matte crepe'} with realistic drape. NO embroidery, lace, sequins or beading. '

@@ -62,6 +62,7 @@ const server = http.createServer(async (req, res) => {
         return reply(res,200,{ready:true});
       } finally { configuring = false; }
     }
+    // FV | Report whether email delivery is configured
     if (req.url === '/status' && req.method === 'GET') return reply(res,200,{ready:!!transport});
     if (req.url === '/register-status' && req.method === 'POST') {
       if (req.headers.origin) return reply(res,403,{error:'Forbidden'});

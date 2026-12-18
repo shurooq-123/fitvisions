@@ -13,6 +13,7 @@ class PhotoMark {
   final String? text;
 }
 
+// FV | Draw editing marks
 void paintPhotoMarks(Canvas canvas, List<PhotoMark> marks, Size size) {
   for (final mark in marks) {
     final a = Offset(mark.start.dx * size.width, mark.start.dy * size.height),
@@ -49,6 +50,7 @@ void paintPhotoMarks(Canvas canvas, List<PhotoMark> marks, Size size) {
   }
 }
 
+// FV | Render the edited image
 Future<ui.Image> renderEditedPhoto(ui.Image source, Rect crop, int width,
     int height, List<PhotoMark> marks) async {
   if (width < 64 ||
@@ -79,6 +81,7 @@ Future<ui.Image> renderEditedPhoto(ui.Image source, Rect crop, int width,
   return result;
 }
 
+// FV | Open the photo editor
 Future<String?> editPhoto(BuildContext context, String path,
         {VoidCallback? onCropped}) =>
     Navigator.push<String>(
@@ -136,6 +139,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
 
   Offset point(Offset p, Size s) =>
       Offset((p.dx / s.width).clamp(0, .999), (p.dy / s.height).clamp(0, .999));
+  // FV | Save the cropped result
   Future<void> save() async {
     if (image == null || saving) return;
     final w = int.tryParse(width.text), h = int.tryParse(height.text);

@@ -215,6 +215,7 @@ class MeasurementAvatarPainter extends CustomPainter {
       old.bottomColour != bottomColour;
 }
 
+// FV | Render the measured avatar
 Future<Uint8List> renderMeasurementAvatar(MeasurementAvatar model,
     {double angle = 0,
     double pitch = 0,
@@ -241,6 +242,7 @@ Future<Uint8List> renderMeasurementAvatar(MeasurementAvatar model,
 }
 
 /// Two views on a fixed 250 cm frame retain height differences between presets.
+// FV | Create a body reference for AI
 Future<Uint8List> renderBodyReferenceSheet(MeasurementAvatar model,
     {bool includeLabels = true}) async {
   final recorder = ui.PictureRecorder();

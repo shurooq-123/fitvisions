@@ -31,6 +31,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   Map<String, dynamic>? get checkoutArguments =>
       ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
 
+  // FV | Check the current plan before checkout
   Future<void> continueWithPlan() async {
     if (saving) return;
     if (selectedPlanId.isEmpty) {
@@ -52,12 +53,14 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         }
         return;
       }
+      // FV | Save the selected plan
       final subscriptionId = widget.savePlan == null
           ? await AppDataService.saveSubscription(planId: selectedPlanId)
           : await widget.savePlan!(selectedPlanId);
       if (!mounted) return;
       final returnToDesign = checkoutArguments?['returnToDesign'] == true;
       final avatarAction = checkoutArguments?['avatarAction'];
+      // FV | Open demo payment
       final paid = await Navigator.pushNamed(context, '/payment', arguments: {
         'subscriptionId': subscriptionId,
         'plan': selectedPlan,

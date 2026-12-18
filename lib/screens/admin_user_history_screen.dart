@@ -24,6 +24,7 @@ class _AdminUserHistoryScreenState extends State<AdminUserHistoryScreen> {
   String get name => widget.name;
   FirebaseFirestore? get firestore => widget.firestore;
 
+  // FV | Compare record dates
   int compareRecords(QueryDocumentSnapshot<Map<String, dynamic>> a,
       QueryDocumentSnapshot<Map<String, dynamic>> b) {
     final at = a.data()['createdAt'];
@@ -65,6 +66,7 @@ class _AdminUserHistoryScreenState extends State<AdminUserHistoryScreen> {
                         fontSize: 16,
                         fontWeight: FontWeight.normal),
                     tabs: const [
+                      // FV | Group activity by type
                       Tab(child: AppText('History / Try-ons')),
                       Tab(child: AppText('Feedback')),
                       Tab(child: AppText('Payments'))
@@ -90,6 +92,7 @@ class _AdminUserHistoryScreenState extends State<AdminUserHistoryScreen> {
                           fontSize: 21, fontWeight: FontWeight.normal))),
               Expanded(
                   child: TabBarView(children: [
+                // FV | Load user history
                 StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: (firestore ?? FirebaseFirestore.instance)
                       .collection('history')
@@ -145,6 +148,7 @@ class _AdminUserHistoryScreenState extends State<AdminUserHistoryScreen> {
                         });
                   },
                 ),
+                // FV | Load user feedback
                 StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: (firestore ?? FirebaseFirestore.instance)
                       .collection('feedback')
@@ -171,6 +175,7 @@ class _AdminUserHistoryScreenState extends State<AdminUserHistoryScreen> {
                     }).toList());
                   },
                 ),
+                // FV | Load user payments
                 StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: (firestore ?? FirebaseFirestore.instance)
                       .collection('payments')

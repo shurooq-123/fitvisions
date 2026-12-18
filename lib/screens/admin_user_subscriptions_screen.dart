@@ -26,6 +26,7 @@ class _AdminUserSubscriptionsScreenState
   late final users = widget.firestore.collection('users').snapshots();
   late final payments = widget.firestore.collection('payments').snapshots();
   num? filter;
+  // FV | Show newest users first
   bool newestFirst = true;
   String query = '';
 
@@ -64,6 +65,7 @@ class _AdminUserSubscriptionsScreenState
                           filter == null ||
                           (plans[user.id]?.amount ?? 0) == filter)
                       .toList();
+                  // FV | Sort users by date
                   visible.sort((a, b) {
                     final left = a.data(), right = b.data();
                     final datedA = left['createdAt'] is Timestamp;
@@ -87,6 +89,7 @@ class _AdminUserSubscriptionsScreenState
                         }
                         return Column(children: [
                           TextField(
+                              // FV | Update the user search
                               onChanged: (v) => setState(() => query = v
                                   .trim()
                                   .toLowerCase()
@@ -155,6 +158,7 @@ class _AdminUserSubscriptionsScreenState
             ),
           ));
 
+  // FV | Find the latest plan per user
   Map<String, _Plan> _latestPlans(
       List<QueryDocumentSnapshot<Map<String, dynamic>>> records) {
     final plans = <String, _Plan>{};
@@ -193,6 +197,7 @@ class _AdminUserSubscriptionsScreenState
     return plans;
   }
 
+  // FV | Display one user and their plan
   Widget _userRow(BuildContext context, Map<String, dynamic> profile,
       String uid, _Plan? plan) {
     final name =

@@ -116,6 +116,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
   Map<String, dynamic>? pendingProfile, pendingEdit;
   String? sourceHistoryId;
 
+  // FV | Retry saving without generating again
   Future<void> retryHistory() async {
     if (pendingHistoryImage == null || busy) return;
     update(() => busy = true);
@@ -177,6 +178,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     super.initState();
     sourceHistoryId = widget.sourceHistoryId;
     output = widget.initialOutput;
+    // FV | Restore measurements for an existing result
     if (output != null) resultMeasurements = Map.of(widget.measurements);
     lastClothing = widget.clothingPhoto;
     if (widget.generator == null && !hasMeasuredPreview) loadSubscription();
@@ -207,11 +209,13 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     }
   }
 
+  // FV | Refresh the editor and preview
   void update(VoidCallback change) {
     setState(change);
     actionUpdates.value++;
   }
 
+  // FV | Check subscription status
   Future<void> loadSubscription() async {
     try {
       final active = await activeSubscription;
@@ -221,12 +225,14 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     }
   }
 
+  // FV | Display the selected measurement unit
   String displayMeasurement(String centimetres) {
     if (!inches) return centimetres;
     final value = double.tryParse(centimetres);
     return value == null ? centimetres : (value / 2.54).toStringAsFixed(2);
   }
 
+  // FV | Switch between inches and centimeters
   void changeMeasurementUnit(bool? useInches) {
     if (useInches == null || useInches == inches) return;
     update(() {
@@ -237,6 +243,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     });
   }
 
+  // FV | Convert measurements for processing
   String measurementValue(MapEntry<String, TextEditingController> entry) =>
       (hasMeasuredPreview
               ? editedCentimetres[entry.key] ??
@@ -251,6 +258,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
             entry.key: measurementValue(entry),
       };
 
+  // FV | Update the edited measurement
   void editMeasurement(String key, String text) {
     final old = double.tryParse(currentMeasurements[key] ?? '');
     update(() {
@@ -264,6 +272,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     });
   }
 
+  // FV | Check access before editing or downloading
   Future<bool> checkout({String? avatarAction}) async {
     if (checkingOut || busy) return false;
     update(() => checkingOut = true);
@@ -300,6 +309,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     }
   }
 
+  // FV | Run the selected avatar action
   Future<void> avatarAction(BuildContext actionsContext, String action,
       {bool closeOptionsAfterEdit = true}) async {
     if (!await checkout(avatarAction: action) || !mounted) return;
@@ -361,6 +371,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     }
   }
 
+  // FV | Show avatar actions
   void showAvatarActions() {
     Navigator.push(
         context,
@@ -387,8 +398,10 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
         ));
   }
 
+  // FV | Apply the requested edits
   Future<void> applyChanges() => generate(edit: true);
 
+  // FV | Replace the clothing photo
   Future<void> replaceClothing() async {
     if (busy) return;
     if (widget.generator == null &&
@@ -419,6 +432,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     }
   }
 
+  // FV | Start generation or editing
   Future<void> generate({bool edit = false}) async {
     if (busy) return;
     if ((output != null || edit) &&
@@ -524,6 +538,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
           hasMeasuredPreview &&
           (!refitting || editInstructions.isNotEmpty) &&
           completeBodyMeasurements(measurements)) {
+        // FV | Correct an undersized silhouette
         result = await resizeDressedAvatar(result, measurements, measurements,
             calibrate: true, preserveFace: widget.personalPhoto != null);
       }
@@ -539,6 +554,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
             output != null &&
             before.isNotEmpty &&
             !mapEquals(before, measurements);
+        // FV | Keep the previous avatar for comparison
         previousAvatar = compare ? output : null;
         previousValues = compare ? before : const {};
         output = result;
@@ -599,6 +615,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
               '${AppDataService.requireUser().uid}_${AppDataService.firestore.collection('history').doc().id}';
           pendingHistoryTitle = description;
           pendingHistoryImage = result;
+          // FV | Save the result and measurements
           await AppDataService.saveGeneration(
               description, result, widget.avatar ? 'avatar' : 'clothes',
               recordId: pendingHistoryId,
@@ -624,6 +641,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     }
   }
 
+  // FV | Prepare a reference image
   Future<Uint8List> imageReference(String path) async {
     for (final reference in omaniHeadwearReferences) {
       if (reference.asset == path) return reference.imageBytes();
@@ -635,6 +653,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     return File(path).readAsBytes();
   }
 
+  // FV | Generate the body before adding clothes
   Future<Uint8List> generateCloudAvatar(Map<String, String> measurements,
       {required bool edit}) async {
     final clothing = clothingPhoto;
@@ -648,6 +667,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     final portraitBytes =
         portrait == null ? null : await imageReference(portrait);
     var body = generatedBodyReference;
+    // FV | Rebuild the body when measurements change
     if (body == null || !mapEquals(bodyReferenceMeasurements, measurements)) {
       final guide = gender == null
           ? null
@@ -685,6 +705,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     return generator(
         '$prompt ${widget.outfitDetails} ${clothingBytes != null && gender == AvatarGender.female ? tryOnAccessoryInstructions('${widget.outfitDetails} ${clothingTemplates[clothingPhoto] ?? garmentCut?.name ?? 'uploaded outfit'}') : ""}',
         [
+          // FV | Pass body, clothing and face references
           body,
           if (clothingBytes != null) clothingBytes,
           if (secondPhoto != null) await imageReference(secondPhoto!),
@@ -696,6 +717,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
   Uint8List? resizeSource;
   Map<String, String> resizeSourceMeasurements = const {};
 
+  // FV | Reuse the original image for size edits
   Future<Uint8List> refitAvatar(Map<String, String> values) async {
     final reshape = !mapEquals(values, resultMeasurements);
     if (reshape &&
@@ -726,11 +748,13 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
         refs);
   }
 
+  // FV | Switch viewing angles
   void rotateAvatar(int step) {
     const angles = AvatarViewAngle.values;
     showAvatarView(angles[(avatarView.index + step) % angles.length]);
   }
 
+  // FV | Reuse or generate the selected view
   Future<void> showAvatarView(AvatarViewAngle angle) async {
     final front = output;
     if (front == null ||
@@ -775,6 +799,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     }
   }
 
+  // FV | Show avatar rotation controls
   Widget avatarResult() {
     final canRotate = loadingView == null && !busy && !checkingOut;
     return Column(children: [
@@ -821,6 +846,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     ]);
   }
 
+  // FV | Compare the two avatars side by side
   Widget comparison(Uint8List previous, Uint8List current) {
     Widget photo(String label, Uint8List bytes) => Expanded(
             child: Column(children: [
@@ -884,6 +910,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
             ])));
   }
 
+  // FV | Display the measurements used
   Widget measurementCards() {
     final values = [
       for (final name in ['Height', 'Shoulders', 'Chest', 'Waist', 'Hips'])
@@ -937,6 +964,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     ]);
   }
 
+  // FV | Prepare the image generation request
   Future<Uint8List> generateImage(Map<String, String> measurements,
       {required bool edit}) async {
     final photos = <Uint8List>[];
@@ -992,6 +1020,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     return AvatarGarment.separates;
   }
 
+  // FV | Download the result
   Future<void> download() async {
     if (busy || output == null) return;
     if (widget.generator == null &&
@@ -1037,6 +1066,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     super.dispose();
   }
 
+  // FV | Show progress and errors
   List<Widget> operationStatus() => [
         if (pendingHistoryImage != null)
           TextButton.icon(
@@ -1061,6 +1091,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
         const SizedBox(height: 12),
       ];
 
+  // FV | Build the edit controls
   List<Widget> editorFields() => [
         if (widget.avatar && measures.isNotEmpty)
           ExpansionTile(
@@ -1141,6 +1172,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
                         separateColours = value ?? false;
                         colourChanges.clear();
                       })),
+        // FV | Separate top and bottom colors
         for (final colourTarget in separateColours
             ? const ['Top', 'Bottoms']
             : const ['Main garment']) ...[
@@ -1213,6 +1245,7 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
                           semanticLabel:
                               widget.avatar ? tr("Avatar preview") : null,
                           gaplessPlayback: true)),
+            // FV | Show the comparison after a size change
             if (previousAvatar != null && output != null)
               comparison(previousAvatar!, output!),
             if (output != null && !widget.geometryOnly)

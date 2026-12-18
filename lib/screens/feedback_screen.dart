@@ -18,6 +18,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   int rating = 5;
   bool loading = false;
 
+  // FV | Validate and submit the rating and message
   Future<void> submitFeedback() async {
     final message = feedbackController.text.trim();
 

@@ -74,6 +74,7 @@ Future<Uint8List> resizeDressedAvatar(
       return rows[rows.length ~/ 2].toDouble();
     }
 
+    // FV | Skip calibration for unreliable silhouettes
     if (calibrate &&
         (height <= 0 ||
             cropped ||
@@ -94,6 +95,7 @@ Future<Uint8List> resizeDressedAvatar(
       return 1.5 + .35 * (1 - math.exp(-(gain - 1.5) / .35));
     }
 
+    // FV | Scale each body region independently
     final chest = scale('Chest', .27, .49);
     final waist = scale('Waist', .405, .53);
     final hip = scale('Hips', .52, .38);
@@ -123,6 +125,7 @@ Future<Uint8List> resizeDressedAvatar(
       (.88, 1 + (calf - 1) * .7),
       (.96, 1)
     ];
+    // FV | Smooth transitions between body regions
     double widthAt(double t) {
       for (int i = 1; i < knots.length; i++) {
         final (end, b) = knots[i];
@@ -151,6 +154,7 @@ Future<Uint8List> resizeDressedAvatar(
               : bottom + offset / sy)
           .clamp(0.0, h - 1.0);
       final row = src.floor();
+      // FV | Resize the image one row at a time
       final sx = widthAt((src - top) / unit)
           .clamp(.6, math.max(1.0, w * .96 / math.max(1, widths[row])))
           .toDouble();

@@ -12,6 +12,7 @@ class WorkflowNavigation {
     '/subscription', '/payment', '/tryOnMethod',
   };
 
+  // FV | Keep the current workflow during tab changes
   static void select(NavigatorState navigator, Route<dynamic>? current,
       String destination) {
     var saved = _saved[navigator];
@@ -27,6 +28,7 @@ class WorkflowNavigation {
       _saved[navigator] = saved;
       final retained = saved;
       if (destination == '/home') {
+        // FV | Return to the existing screen
         navigator.popUntil((route) => identical(route, retained));
       } else if (current?.settings.name != destination) {
         navigator.pushNamedAndRemoveUntil(

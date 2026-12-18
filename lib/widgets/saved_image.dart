@@ -19,6 +19,7 @@ class SavedImage extends StatefulWidget {
 
 class _SavedImageState extends State<SavedImage> {
   Future<Uint8List?>? image;
+  // FV | Load the saved image
   void load() {
     image = widget.path.startsWith(AccountArchive.prefix)
         ? AccountArchive.read(widget.path)
@@ -41,6 +42,7 @@ class _SavedImageState extends State<SavedImage> {
     if (oldWidget.path != widget.path) load();
   }
 
+  // FV | Show a missing image notice
   Widget missing() =>
       const Center(child: AppText('Image unavailable. Select it again.'));
   @override

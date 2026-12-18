@@ -9,9 +9,11 @@ class AccountArchive {
   static FirebaseFirestore get db => FirebaseFirestore.instance;
 
   // Default console ordering is ascending ID. Use server createdAt for queries.
+  // FV | Sort newer archive IDs first
   static String key(String id, [int? milliseconds]) =>
       '${9999999999999 - (milliseconds ?? DateTime.now().millisecondsSinceEpoch)}_$id';
 
+  // FV | Split the original image without compression
   static List<Uint8List> split(Uint8List bytes) {
     if (bytes.isEmpty || bytes.length > maxBytes)
       throw ArgumentError('Image size');
@@ -21,6 +23,7 @@ class AccountArchive {
     ];
   }
 
+  // FV | Store image parts and metadata
   static Map<String, dynamic> store(WriteBatch batch, User user, String id,
       String kind, Uint8List bytes, String historyId) {
     final ref = db.collection('image_storage').doc(id);
@@ -41,6 +44,7 @@ class AccountArchive {
     return {'imageRef': '$prefix$id', 'partCount': parts.length};
   }
 
+  // FV | Verify ownership and rebuild the image
   static Future<Uint8List> read(String path) async {
     if (!path.startsWith(prefix)) throw FormatException('Invalid image');
     final id = path.substring(prefix.length);
@@ -63,6 +67,7 @@ class AccountArchive {
     return bytes.takeBytes();
   }
 
+  // FV | Link history to the archive
   static void index(
       void Function(
               DocumentReference<Map<String, dynamic>>, Map<String, dynamic>)
@@ -86,6 +91,7 @@ class AccountArchive {
     void add(String name, Map<String, dynamic> fields) =>
         write(db.collection(name).doc(id), {...common, ...fields});
     if (measures is Map && measures.isNotEmpty) {
+      // FV | Save measurement history
       add('measurement_history', {
         'measurements': measures,
         if (details is Map && details['previousMeasurements'] != null)
@@ -97,6 +103,7 @@ class AccountArchive {
           {'editData': saved});
     }
     if (details is Map && details['action'] == 'edit') {
+      // FV | Record values before and after editing
       add('edit_history', {
         'before': details['previousMeasurements'] ?? {},
         'after': measures ?? {},
@@ -108,6 +115,7 @@ class AccountArchive {
   }
 
   // Only invoked after the owner confirms an explicit history deletion.
+  // FV | Delete the result and linked records
   static Future<void> removeHistory(Map<String, dynamic> item) async {
     final id = item['id'] as String;
     final batch = db.batch();

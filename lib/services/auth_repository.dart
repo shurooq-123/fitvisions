@@ -24,6 +24,7 @@ class AuthRepository {
   final FirebaseAuth auth;
   final FirebaseFirestore firestore;
 
+  // FV | Start email verification
   Future<void> beginVerifiedRegistration(String email, String password) async {
     if (!PasswordPolicy.isValid(password)) {
       throw const AccountSetupException(PasswordPolicy.description);
@@ -49,6 +50,7 @@ class AuthRepository {
     }
   }
 
+  // FV | Refresh verification status
   Future<bool> registrationVerified() async {
     if (auth.currentUser == null) return false;
     await auth.currentUser!.reload();
@@ -66,6 +68,7 @@ class AuthRepository {
     await _ensureNewProfile(auth.currentUser!.uid);
   }
 
+  // FV | Verify the registration link
   Future<void> confirmRegistrationEmail(String email, String link) async {
     if (!auth.isSignInWithEmailLink(link)) {
       throw const AccountSetupException(
@@ -97,6 +100,7 @@ class AuthRepository {
     }
   }
 
+  // FV | Create the verified user profile
   Future<void> registerUser({
     required String firstName,
     required String lastName,
@@ -142,6 +146,7 @@ class AuthRepository {
     }
   }
 
+  // FV | Sign in and read the account role
   Future<String> loginAndGetRole({
     required String email,
     required String password,
@@ -196,6 +201,7 @@ class AuthRepository {
     }
   }
 
+  // FV | Change the password
   Future<bool> changePassword(
       {required String currentPassword, required String newPassword}) async {
     if (!PasswordPolicy.isValid(newPassword)) {

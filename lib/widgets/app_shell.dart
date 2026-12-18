@@ -29,6 +29,7 @@ class _AppShellState extends State<AppShell> {
           removeBottom: true,
           child: Column(children: [
             widget.header,
+            // FV | Keep navigation around the active screen
             Expanded(child: PersistentNavigationScope(child: widget.child)),
             widget.footer,
           ])),

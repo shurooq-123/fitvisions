@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/app_data_service.dart';
 
+// FV | Accept today or a future date
 bool validExpiry(DateTime value, DateTime now) =>
     !DateUtils.dateOnly(value).isBefore(DateUtils.dateOnly(now));
 
@@ -30,6 +31,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
   final cvv = TextEditingController();
   DateTime? selectedExpiry;
 
+  // FV | Pick the expiry date
   Future<void> pickExpiry() async {
     if (loading) return;
     final now = DateTime.now();
@@ -58,6 +60,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     super.dispose();
   }
 
+  // FV | Submit the demo payment
   Future<void> submit(String? subscriptionId) async {
     if (loading || subscriptionId == null) return;
     if (!(form.currentState?.validate() ?? false)) return;
@@ -177,6 +180,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ]));
   }
 
+  // FV | Validate card fields
   Widget demoField(String label, String hint, TextEditingController controller,
       {int? digits}) {
     final isName = label == 'Card Holder Name';
@@ -223,6 +227,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           if (label == 'CVV' && text == '000') return tr('Enter a valid CVV');
           if (isExpiry) {
             final date = selectedExpiry;
+            // FV | Recheck expiry on submission
             if (date == null ||
                 text != expiryLabel(date) ||
                 !validExpiry(date, DateTime.now())) {

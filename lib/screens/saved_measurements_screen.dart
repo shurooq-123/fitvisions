@@ -23,6 +23,7 @@ class _SavedMeasurementsScreenState extends State<SavedMeasurementsScreen> {
           child: Column(children: [
             const AppText(
                 'Saved on this device automatically. Save to profile to sync with your account.'),
+            // FV | Track changes to saved measurements
             BodyMeasurements(onChanged: (v) => values = v),
             if (message != null) AppText(message!),
             PrototypeButton(saving ? 'Saving…' : 'Save to profile',

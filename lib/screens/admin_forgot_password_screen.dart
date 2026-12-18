@@ -7,5 +7,6 @@ class AdminForgotPasswordScreen extends StatelessWidget {
   const AdminForgotPasswordScreen({super.key});
   @override
   Widget build(BuildContext context) =>
+      // FV | Use the shared password reset form
       AppLanguage.observe(context, () => const ForgotPasswordScreen());
 }

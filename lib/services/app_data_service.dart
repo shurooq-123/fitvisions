@@ -20,6 +20,7 @@ class AppDataService {
   static String? get uid => auth.currentUser?.uid;
   static String? get email => auth.currentUser?.email;
 
+  // FV | Require a signed-in user
   static User requireUser() {
     final user = auth.currentUser;
     if (user == null) {
@@ -31,6 +32,7 @@ class AppDataService {
 
   static Map<String, dynamic> _identity(User user) =>
       {'uid': user.uid, 'email': user.email};
+  // FV | Add an event to the current batch
   static void _history(WriteBatch batch, User user, String title,
       {Map<String, dynamic>? measurements}) {
     final historyRef = firestore.collection('history').doc();
@@ -51,6 +53,7 @@ class AppDataService {
     await batch.commit();
   }
 
+  // FV | Save recommendation text and images
   static Future<void> saveRecommendation(
       {required bool design,
       required String answer,
@@ -87,6 +90,7 @@ class AppDataService {
     await batch.commit();
   }
 
+  // FV | Update the latest measurements
   static void _writeMeasurements(
       void Function(DocumentReference<Map<String, dynamic>>,
               Map<String, dynamic>, SetOptions)
@@ -106,6 +110,7 @@ class AppDataService {
         SetOptions(merge: true));
   }
 
+  // FV | Save the original result and a preview
   static Future<void> saveGeneration(String title, Uint8List bytes, String kind,
       {String? recordId,
       Map<String, dynamic>? editData,
@@ -133,6 +138,7 @@ class AppDataService {
       }
     }
     if (preview == null) throw StateError('Preview unavailable');
+    // FV | Check for an existing result before saving
     final record = firestore.collection('history').doc(recordId);
     if (recordId != null &&
         (await record.get(const GetOptions(source: Source.server))).exists) {
@@ -166,6 +172,7 @@ class AppDataService {
         'تم إنشاء التصميم بنجاح | Your design has been created.');
   }
 
+  // FV | Save measurements and their history
   static Future<void> saveOrUpdateMeasurements(
       {required Map<String, dynamic> measurements}) async {
     final user = requireUser();
@@ -205,6 +212,7 @@ class AppDataService {
   static Future<String> saveUploadedClothPath(String imagePath) =>
       saveImage(imagePath, 'cloth');
 
+  // FV | Store an uploaded photo and its reference
   static Future<String> saveImage(String imagePath, String kind,
       {bool secondary = false}) async {
     final user = requireUser();
@@ -265,6 +273,7 @@ class AppDataService {
     return savedPath;
   }
 
+  // FV | Listen for subscription changes
   static Stream<Map<String, dynamic>?> subscriptionStream() {
     late StreamController<Map<String, dynamic>?> controller;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? listener;
@@ -288,6 +297,7 @@ class AppDataService {
     return controller.stream;
   }
 
+  // FV | Check for an active subscription
   static Future<bool> hasActiveSubscription() async {
     final records = await firestore
         .collection('payments')
@@ -296,6 +306,7 @@ class AppDataService {
     return SubscriptionAccess.active(records.docs.map((d) => d.data())) != null;
   }
 
+  // FV | Read the selected plan from the catalog
   static Future<String> saveSubscription({required String planId}) async {
     final user = requireUser();
     final plan = (await firestore
@@ -325,6 +336,7 @@ class AppDataService {
     return ref.id;
   }
 
+  // FV | Link a demo payment to its subscription
   static Future<void> savePayment(
       {required String subscriptionId,
       required String brand,
@@ -367,6 +379,7 @@ class AppDataService {
       ...dates,
       'currency': 'OMR',
       'method': 'demo_card',
+      // FV | Store only the card brand and last four digits
       'demoCard': {'brand': brand, 'last4': last4},
       ..._identity(user),
       'subscriptionId': subscriptionId,
@@ -384,6 +397,7 @@ class AppDataService {
         'تم تسجيل الدفع التجريبي: ${sub['price']} OMR، ${SubscriptionAccess.planMonths(sub)} شهر | Demo payment recorded: ${sub['price']} OMR, ${SubscriptionAccess.planMonths(sub)} months.');
   }
 
+  // FV | Save feedback and its timestamp
   static Future<void> sendFeedback(String message,
       {required int rating}) async {
     final user = requireUser();
@@ -406,6 +420,7 @@ class AppDataService {
     await batch.commit();
   }
 
+  // FV | Stream the current user's history
   static Stream<QuerySnapshot> userHistoryStream() {
     final user = requireUser();
     return firestore

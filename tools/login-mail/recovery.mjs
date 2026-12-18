@@ -42,6 +42,7 @@ async function actionLink(email, requestType, settings) {
   return new URL(data.oobLink);
 }
 
+// FV | Build the registration link
 export async function registrationSignInLink(email, requestId) {
   const continueUrl = new URL('/login', origin);
   continueUrl.searchParams.set('registration', requestId);
@@ -57,6 +58,7 @@ export async function registrationSignInLink(email, requestId) {
   return yes.href;
 }
 
+// FV | Build the password reset link
 export async function recoveryLink(email) {
   const action = await actionLink(email, 'PASSWORD_RESET', {
     continueUrl: `${origin}/login`,

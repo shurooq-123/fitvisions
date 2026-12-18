@@ -7,5 +7,6 @@ class ClothMeasurementScreen extends StatelessWidget {
   const ClothMeasurementScreen({super.key});
   @override
   Widget build(BuildContext context) => AppLanguage.observe(
+      // FV | Open the shared measurement form
       context, () => const PersonalClothMeasurementScreen());
 }

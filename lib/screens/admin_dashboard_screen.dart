@@ -47,6 +47,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   SliverToBoxAdapter(
                     child: Column(
                       children: [
+                        // FV | Show the user count
                         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                           stream: users,
                           builder: (context, snapshot) => _statBox(
@@ -80,6 +81,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                   : sum;
                             });
                             return Column(children: [
+                              // FV | Show demo revenue
                               _statBox(
                                   Icons.stacked_line_chart,
                                   'Demo Revenue',
@@ -119,6 +121,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             )),
           ));
 
+  // FV | Group admin shortcuts
   Widget _dashboardHeader(BuildContext context) => Column(
         children: [
           const SizedBox(height: 12),
@@ -230,6 +233,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ],
       );
 
+  // FV | Plot monthly totals
   Widget _monthlyChart(
       List<QueryDocumentSnapshot<Map<String, dynamic>>> payments) {
     final now = omanDate(Timestamp.now())!;
@@ -288,6 +292,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ]));
   }
 
+  // FV | Display a dashboard metric
   Widget _statBox(IconData icon, String label, String value,
           {VoidCallback? onTap}) =>
       SizedBox(
@@ -343,6 +348,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
       );
 
+  // FV | Show management actions
   Widget _managementButtons(BuildContext context) => Container(
         width: MediaQuery.sizeOf(context).width.clamp(0, 440).toDouble() * .90,
         padding: const EdgeInsets.fromLTRB(24, 18, 24, 20),
@@ -385,6 +391,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         ),
       );
 
+  // FV | Sign out the admin
   Widget _logoutButton(BuildContext context) => Center(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 18),
@@ -413,6 +420,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       );
 }
 
+// FV | Switch admin tabs
 Widget adminBottomNav(BuildContext context, int index) {
   const purple = Color(0xFF914C6A);
 

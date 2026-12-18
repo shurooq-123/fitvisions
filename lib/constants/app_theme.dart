@@ -28,6 +28,7 @@ ThemeData fashionTheme(Brightness brightness, {String family = accountFont}) {
       fontWeight: FontWeight.normal,
       letterSpacing: 0);
   final secondary = body.copyWith(color: muted, fontSize: 15);
+  // FV | Apply the shared app theme
   return base.copyWith(
     colorScheme: ColorScheme.fromSeed(
             seedColor: AppColors.primary, brightness: brightness)

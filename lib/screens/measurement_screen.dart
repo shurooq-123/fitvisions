@@ -24,6 +24,7 @@ class _MeasurementScreenState extends State<MeasurementScreen> {
 
   bool loading = false;
 
+  // FV | Check for missing measurements
   Future<void> continueNext() async {
     if (heightController.text.trim().isEmpty ||
         weightController.text.trim().isEmpty ||

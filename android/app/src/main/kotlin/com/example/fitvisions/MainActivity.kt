@@ -16,6 +16,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    // FV | Connect Android services to Flutter
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "fitvisions/avatar-face")
@@ -87,6 +88,7 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    // FV | Locate the face in the avatar image
     private fun findAvatarFace(bytes: ByteArray): List<Double>? {
         val original = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
         try {

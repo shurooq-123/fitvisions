@@ -118,6 +118,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
       answers['Outfit type'] != 'Graduation dress';
   bool get lockedRegional => traditional && !male;
 
+  // FV | Collect design choices
   Map<String, String> get designDetails => {
         for (final entry in answers.entries)
           if (questions[entry.key]?.contains(entry.value) == true)
@@ -157,6 +158,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
         _ => '',
       };
 
+  // FV | List available occasions
   List<String> get occasions => male
       ? [
           'Eid',
@@ -170,6 +172,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
         ]
       : baseQuestions['Occasion']!;
 
+  // FV | Filter outfits by occasion
   List<String> get outfitTypes {
     if (male) {
       return switch (occasion) {
@@ -206,6 +209,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
     };
   }
 
+  // FV | Adjust options by age group
   List<String> get ageOutfits {
     final variations = switch (occasion) {
       'Bridal dress' => [
@@ -275,6 +279,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
     return [variations[index < 0 ? 0 : index], 'No preference'];
   }
 
+  // FV | Build questions from previous answers
   Map<String, List<String>> get questions {
     final gender = answers['Gender / clothing style'];
     final type = answers['Outfit type'];
@@ -421,6 +426,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
     };
   }
 
+  // FV | Customize options for the occasion
   List<String> occasionOptions(String key) {
     if (occasion == 'Graduation') {
       return switch (key) {
@@ -453,6 +459,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
     return baseQuestions[key]!;
   }
 
+  // FV | Validate choices before review
   void review() {
     if (!formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
@@ -475,6 +482,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
               if (reviewing) ...[
                 PrototypeButton('Create design', onPressed: () {
                   final details = designDetails;
+                  // FV | Select traditional outfit references
                   final templates = traditional
                       ? omaniReferencePaths(male, details)
                       : <String>[];
@@ -524,6 +532,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
             ]),
           ));
 
+  // FV | Display design questions
   Widget questionnaire() => Form(
       key: formKey,
       child: Column(
@@ -687,6 +696,7 @@ class _CreateClothesScreenState extends State<CreateClothesScreen> {
         ],
       ));
 
+  // FV | Review the design before generation
   Widget summary() =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (graduation)

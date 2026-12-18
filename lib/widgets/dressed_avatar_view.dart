@@ -29,6 +29,7 @@ class _DressedAvatarViewState extends State<DressedAvatarView> {
   double pitch = 0;
   bool showMeasurements = true;
 
+  // FV | Rotate the dressed avatar
   void rotate(double horizontal, double vertical) {
     setState(() {
       angle = (angle + horizontal) % (math.pi * 2);

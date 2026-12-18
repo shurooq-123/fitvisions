@@ -17,6 +17,7 @@ private fun Uri.isFitVisionsLink(): Boolean =
         port == -1 && userInfo == null
 
 internal fun passwordResetCode(link: Uri): String? {
+    // FV | Reject unrecognized reset links
     if (!link.isFitVisionsLink()) return null
     val action = if (link.path == "/__/auth/links") {
         val nested = link.getQueryParameter("link") ?: link.getQueryParameter("deep_link_id")

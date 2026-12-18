@@ -15,6 +15,7 @@ let token;
 // Optional local handoff after an app restart; no credential persistence.
 const setupNonce = randomBytes(24).toString('hex');
 const setupPath = `/setup/${setupNonce}`;
+// FV | Start the local AI setup page
 const setupServer = http.createServer(async(req,res)=>{
   if (req.url !== setupPath) { res.writeHead(404); return res.end(); }
   if (req.method === 'GET') {
@@ -49,6 +50,7 @@ for (const suffix of ['.public.pem','.bin','.ready']) await unlink(exchange+suff
 if (!token) throw new Error('Credential transfer timed out');
 // Reuse only an explicitly selected local app-session config, never the API key.
 // This lets the already installed USB trial reconnect after a bridge restart.
+// FV | Load the existing session settings
 const sessionConfig = process.env.FITVISIONS_AI_SESSION_CONFIG;
 const savedSession = sessionConfig
   ? JSON.parse(await readFile(resolve(sessionConfig), 'utf8')).FITVISIONS_AI_SESSION
@@ -62,11 +64,13 @@ function reply(res,status,data) {
   res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});
   res.end(JSON.stringify(data));
 }
+// FV | Handle local AI requests
 const server = http.createServer(async(req,res)=>{
   if (!['/generate','/skin-tone','/face-check','/clothing-category','/chat','/recommendations'].includes(req.url) || req.method !== 'POST') return reply(res,404,{error:'Not found'});
   const supplied = Buffer.from(req.headers['x-fitvisions-session'] || '');
   const expected = Buffer.from(session);
   if (supplied.length!==expected.length || !timingSafeEqual(supplied,expected)) return reply(res,401,{error:'Restart the trial app.'});
+  // FV | Check server availability and session limits
   if (busy) return reply(res,429,{error:'Another image is generating. Try again shortly.'});
   if (count>=40) return reply(res,429,{error:'Trial session limit reached.'});
   busy=true;
@@ -141,6 +145,7 @@ const server = http.createServer(async(req,res)=>{
       console.log('Skin-tone analysis completed.');
       return reply(res,200,{tone:allowed.includes(tone)?tone:'Unknown'});
     }
+    // FV | Validate prompt length and image count
     if (typeof data.prompt!=='string' || !data.prompt.trim() || data.prompt.length>6000 || !Array.isArray(data.images) || data.images.length>4) return reply(res,400,{error:'Invalid design request.'});
     const model=data.model ?? 'flux-2-klein-4b';
     if (!['flux-2-klein-4b','flux-2-klein-9b'].includes(model)) return reply(res,400,{error:'Unsupported comparison model.'});

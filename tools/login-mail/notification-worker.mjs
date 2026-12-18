@@ -22,6 +22,7 @@ export function period(record) {
  if(!Number.isFinite(end.getTime()))return null;
  return {start,end,months};
 }
+// FV | Find subscriptions due for a reminder
 export function reminderFor(records,now=new Date()) {
  const candidates=records.map(r=>({record:r,period:period(r)})).filter(x=>x.period).sort((a,b)=>b.period.end-a.period.end);
  const latest=candidates[0];
@@ -53,6 +54,7 @@ async function patch(path,token,data) {
  const mask=Object.keys(data).map(k=>`updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&');
  return api(`${path}?${mask}`,token,'PATCH',{fields:fields(data)});
 }
+// FV | Save a notification for the user
 export async function saveNotice(id,uid,message,kind,token,push=true) {
  try {
   const createdAt={timestampValue:new Date().toISOString()};
@@ -81,6 +83,7 @@ export function notificationLanguage(text, language) {
  }
  return value;
 }
+// FV | Deliver the push notification
 export async function deliverPush(doc,token) {
  const data=decode(doc.fields);const uid=data.uid;const id=doc.name.split('/').at(-1);
  if(!uid || !data.pushPending)return {sent:0};

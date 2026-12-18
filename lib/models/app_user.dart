@@ -11,6 +11,7 @@ class AppUser {
     required this.email,
   });
 
+  // FV | Convert the user profile to a map
   Map<String, dynamic> toMap() {
     return {
       "uid": uid,

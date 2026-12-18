@@ -22,6 +22,7 @@ class AuthService {
       notifyPasswordChanged: () =>
           LoginNotificationService.send(passwordChanged: true));
 
+  // FV | Explain sign-in errors
   static String errorMessage(Object error) {
     if (error is AccountSetupException) return error.message;
     if (error is TimeoutException) {
@@ -78,6 +79,7 @@ class AuthService {
     return 'Unable to complete the request. Please try again.';
   }
 
+  // FV | Validate the email format
   static bool isValidEmail(String email) {
     return RegExp(r'^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$').hasMatch(email.trim());
   }
@@ -93,6 +95,7 @@ class AuthService {
     return RegExp(r'^[0-9]{8}$').hasMatch(phone.trim());
   }
 
+  // FV | Request a registration link
   static Future<void> requestRegistrationLink(String email, String requestId,
       {String? password}) async {
     if (LoginNotificationService.cloudEnabled) {
@@ -103,6 +106,7 @@ class AuthService {
         {'email': email.trim(), 'requestId': requestId});
   }
 
+  // FV | Check the registration decision
   static Future<({String status, String? link})> registrationStatus(
       String requestId) async {
     if (LoginNotificationService.cloudEnabled) {
@@ -140,6 +144,7 @@ class AuthService {
           ? _repository.confirmVerifiedRegistration(email)
           : _repository.confirmRegistrationEmail(email, link);
 
+  // FV | Submit the verified profile
   static Future<void> registerUser({
     required String firstName,
     required String lastName,
@@ -153,6 +158,7 @@ class AuthService {
         password: password);
   }
 
+  // FV | Get the role after login
   static Future<String> loginAndGetRole({
     required String email,
     required String password,
@@ -175,6 +181,7 @@ class AuthService {
     return role;
   }
 
+  // FV | Request a password reset
   static Future<void> sendResetLink(String email) =>
       LoginNotificationService.cloudEnabled
           ? _auth.sendPasswordResetEmail(email: email.trim())
@@ -223,6 +230,7 @@ class AuthService {
       _repository.changePassword(
           currentPassword: currentPassword, newPassword: newPassword);
 
+  // FV | Sign out
   static Future<void> logout() async {
     await _auth.signOut();
   }

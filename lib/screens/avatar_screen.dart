@@ -33,6 +33,7 @@ class _AvatarScreenState extends State<AvatarScreen> {
         : FirebaseFirestore.instance.collection('measurements').doc(uid).get();
   }
 
+  // FV | Download the avatar image
   Future<void> download() async {
     if (downloading) return;
     setState(() => downloading = true);

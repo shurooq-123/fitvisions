@@ -16,6 +16,7 @@ class RecommendationLook {
     try {
       final decoded = jsonDecode(text);
       final items = decoded['looks'];
+      // FV | Require three suggested looks
       if (items is! List || items.length != 3) throw const FormatException();
       return items.map((item) {
         String field(String key) {
@@ -26,6 +27,7 @@ class RecommendationLook {
           return value.trim().replaceAll(RegExp(r'\s+'), ' ');
         }
 
+        // FV | Read the cut, fabric and colors
         return RecommendationLook(
             field('cut'), field('fabric'), field('colours'));
       }).toList();

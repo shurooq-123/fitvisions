@@ -26,6 +26,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
+    // FV | Load and filter the user's results
     feed = (widget.history ?? AppDataService.userHistoryStream()).map(
       (snapshot) => userResults(snapshot.docs.map(
         (d) => {...d.data() as Map<String, dynamic>, 'id': d.id},
@@ -33,12 +34,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
     );
   }
 
+  // FV | Track selected results
   final selected = <String>{};
   bool selecting = false, deleting = false;
   String keyOf(Map<String, dynamic> item) => item['id'] as String;
   void toggle(String id) => setState(() {
         if (!selected.add(id)) selected.remove(id);
       });
+  // FV | Confirm deletion
   Future<void> removeItems(List<Map<String, dynamic>> targets) async {
     if (targets.isEmpty || deleting) return;
     final ok = await showDialog<bool>(
@@ -59,6 +62,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     setState(() => deleting = true);
     try {
       for (final item in targets) {
+        // FV | Remove each selected result and its images
         await AccountArchive.removeHistory(item);
       }
       selected.clear();
@@ -73,6 +77,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  // FV | Format the result title
   String displayTitle(Map<String, dynamic> item) {
     final title = (item['title'] ?? 'Activity').toString().trim();
     return tr(title
@@ -85,6 +90,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   String search = '';
   bool newestFirst = true;
+  // FV | Format the date for display and search
   String dateLabel(dynamic value) {
     final date = value is Timestamp
         ? value.toDate().toLocal()
@@ -105,9 +111,11 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return '${tr(days[date.weekday - 1])}, ${two(date.day)}/${two(date.month)}/${date.year} • ${two(date.hour)}:${two(date.minute)}';
   }
 
+  // FV | Open result details
   void showDetails(Map<String, dynamic> data) =>
       showHistoryResult(context, data);
 
+  // FV | Restore the image and saved edits
   Future<void> editResult(Map<String, dynamic> data) async {
     try {
       final bytes = data['imageRef'] is String
@@ -175,6 +183,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         child: StreamBuilder<List<Map<String, dynamic>>>(
           stream: feed,
           builder: (context, snapshot) {
+            // FV | Search by title or date
             final items = (snapshot.data ?? const <Map<String, dynamic>>[])
                 .where((item) =>
                     '${displayTitle(item)} ${tr(dateLabel(item['createdAt']))}'
@@ -182,6 +191,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         .contains(search))
                 .toList();
 
+            // FV | Reverse the order for oldest first
             if (!newestFirst) {
               final reversed = items.reversed.toList();
               items
@@ -213,6 +223,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         TextButton.icon(
                             icon: const Icon(Icons.delete_sweep_outlined,
                                 size: 20),
+                            // FV | Delete only the displayed results
                             onPressed:
                                 deleting ? null : () => removeItems(items),
                             label: AppText(
@@ -227,6 +238,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 22, vertical: 4),
                 child: TextField(
+                  // FV | Clear selection when the search changes
                   onChanged: (value) => setState(() {
                     selected.clear();
                     search = value.trim().toLowerCase();
@@ -262,6 +274,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   onPressed: () => setState(() {
                                         selected.clear();
                                         if (!all)
+                                          // FV | Select all matching results
                                           selected.addAll(items.map(keyOf));
                                       }),
                                   child: AppText(
@@ -438,6 +451,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget bottomNav(BuildContext context) => const PrototypeNav(index: 2);
 }
 
+// FV | Highlight matching text
 Widget highlightedHistory(String value, String query, {Color? secondary}) {
   final style = TextStyle(
       fontSize: secondary == null ? 17 : 14,

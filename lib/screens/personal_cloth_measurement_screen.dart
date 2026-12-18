@@ -42,6 +42,7 @@ class _PersonalClothMeasurementScreenState
 
   File? clothImage, secondClothImage;
   String? savedSecondPath, originalClothPath;
+  // FV | Offer a second clothing item
   Future<void> chooseSecond() async {
     if (loading || clothImage == null) return;
     final source = await showDialog<String>(
@@ -75,6 +76,7 @@ class _PersonalClothMeasurementScreenState
   Future<void> pickClothImage() => pickImage('cloth');
   Future<void> pickPersonalImage() => pickImage('personal');
 
+  // FV | Choose the camera or gallery
   Future<void> pickImage(String kind,
       {bool second = false, String? existing}) async {
     bool offerSecond = false;
@@ -116,6 +118,7 @@ class _PersonalClothMeasurementScreenState
         if (mounted) showMessage('Choose a photo up to 8.4 MB.');
         return;
       }
+      // FV | Check for a clear face
       if (kind == 'personal' &&
           !await AiGenerationService.validFacePhoto(
               await File(edited).readAsBytes())) {
@@ -131,6 +134,7 @@ class _PersonalClothMeasurementScreenState
           savedSecondPath = path;
         } else if (kind == 'cloth') {
           originalClothPath = image.path;
+          // FV | Offer another item after cropping
           offerSecond = cropped && secondClothImage == null;
           clothImage = File(edited);
           savedClothPath = path;
@@ -151,6 +155,7 @@ class _PersonalClothMeasurementScreenState
     if (mounted && offerSecond) await chooseSecond();
   }
 
+  // FV | Prepare photos and measurements
   Future<void> saveData() async {
     if (loading) return;
     final measurements = {

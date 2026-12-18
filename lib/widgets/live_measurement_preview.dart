@@ -11,6 +11,7 @@ class LiveMeasurementPreview extends StatelessWidget {
   final AvatarGender? gender;
   @override
   Widget build(BuildContext context) {
+    // FV | Skip previews for invalid measurements
     if (!validAvatarMeasurements(values)) return const SizedBox.shrink();
     final model = MeasurementAvatar(values,
         garment: AvatarGarment.separates, gender: gender);

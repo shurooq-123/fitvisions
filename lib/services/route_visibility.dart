@@ -13,6 +13,7 @@ class RouteVisibility extends NavigatorObserver {
     '/adminLogin',
     '/adminForgot'
   };
+  // FV | Update the active tab and navigation visibility
   void update(Route<dynamic>? route) {
     if (route is! PageRoute) return;
     activePage = route;

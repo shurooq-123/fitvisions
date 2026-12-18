@@ -1,8 +1,10 @@
 String designEditInstructions(String description, Map<String, String> colours) {
   final requested = description.trim();
   return [
+    // FV | Apply requested design changes
     if (requested.isNotEmpty)
       'Apply these requested visual changes to the image: $requested.',
+    // FV | Keep top and bottom colors separate
     if (colours.containsKey('Top') || colours.containsKey('Bottoms'))
       'Treat the upper garment (Top) and the lower garment (Bottoms, including a skirt or trousers) as separate regions. Recolour only the specified region(s), never transfer colour between pieces.',
     for (final entry in colours.entries)

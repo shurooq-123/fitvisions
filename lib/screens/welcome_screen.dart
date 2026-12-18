@@ -24,6 +24,7 @@ class WelcomeScreen extends StatelessWidget {
               child: Padding(
                   padding: const EdgeInsets.only(left: 8),
                   child: IconButton(
+                    // FV | Open language and appearance settings
                     tooltip: tr('Language and appearance'),
                     icon: const Icon(Icons.more_vert, size: 28),
                     onPressed: () => showDialog<void>(
@@ -43,6 +44,7 @@ class WelcomeScreen extends StatelessWidget {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.stretch,
                                           children: [
+                                            // FV | Show preferences before login
                                             LanguageSelector(),
                                             AppearanceSwitch(),
                                           ]))),

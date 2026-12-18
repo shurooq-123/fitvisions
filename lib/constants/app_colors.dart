@@ -7,6 +7,7 @@ class AppColors {
   static const Color white = Colors.white;
   static const Color black = Colors.black;
   static const Color grey = Colors.grey;
+  // FV | Choose colors for the current theme
   static Color adaptive(BuildContext context, Color light, Color dark) =>
       Theme.of(context).brightness == Brightness.dark ? dark : light;
   static Color page(BuildContext context, [Color light = background]) =>

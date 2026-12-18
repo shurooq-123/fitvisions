@@ -57,6 +57,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _restorePendingRequest();
   }
 
+  // FV | Restore an unfinished registration
   Future<void> _restorePendingRequest() async {
     final SharedPreferences preferences;
     try {
@@ -85,6 +86,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     await _clearPendingRequest(preferences);
   }
 
+  // FV | Wait for email confirmation
   void _waitForConfirmation(
       String id, String email, SharedPreferences preferences) {
     confirmationTimer?.cancel();
@@ -93,6 +95,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         (_) => _checkConfirmation(id, email, preferences));
   }
 
+  // FV | Check registration status
   Future<void> _checkConfirmation(
       String id, String email, SharedPreferences preferences) async {
     if (!mounted || loading || checkingConfirmation) return;
@@ -119,6 +122,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  // FV | Continue after email confirmation
   Future<void> _finishConfirmedRegistration(String id, String email,
       String link, SharedPreferences preferences) async {
     confirmationTimer?.cancel();
@@ -152,6 +156,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  // FV | Save the new account
   Future<void> _completeRegistration(String firstName, String lastName,
       String phone, String password, SharedPreferences preferences) async {
     await AuthService.registerUser(
@@ -168,6 +173,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         context, '/login', (route) => route.settings.name == '/');
   }
 
+  // FV | Validate registration details
   Future<void> register() async {
     if (loading || (linkSent && !emailConfirmed)) return;
     if (!formKey.currentState!.validate()) {
@@ -487,6 +493,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  // FV | Check the mobile number by country
   Widget phoneField() => Column(children: [
         Material(
             color: Colors.transparent,
@@ -536,6 +543,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       ]);
 
+  // FV | Toggle password visibility
   Widget passwordField({
     required TextEditingController controller,
     required bool hide,

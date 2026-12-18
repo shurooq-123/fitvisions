@@ -1,4 +1,5 @@
 // Presentation strings; stored database values remain unchanged.
+// FV | Map English labels to Arabic
 const arabic = <String, String>{
   "Add a second clothing item?": "هل تريد إضافة قطعة ثانية؟",
   "Crop another item from this photo": "قص قطعة أخرى من نفس الصورة",

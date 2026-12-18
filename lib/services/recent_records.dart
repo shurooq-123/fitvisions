@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 /// Firebase Console: recent / collection / entries. The reference always
 /// resolves to the authoritative record, including later changes.
 class RecentRecords {
+  // FV | Index the latest record
   static void add(
       void Function(
               DocumentReference<Map<String, dynamic>>, Map<String, dynamic>)
@@ -34,6 +35,7 @@ class RecentRecords {
   }
 
   // Local notification senders may run an earlier build until their next restart.
+  // FV | Link the notification to its original time
   static Future<void> linkNotice(String uid, String id) async {
     final db = FirebaseFirestore.instance;
     final ref = db.collection('notifications').doc(id);
@@ -49,6 +51,7 @@ class RecentRecords {
         .set({'uid': uid, 'record': ref, 'sourceId': id, 'createdAt': date});
   }
 
+  // FV | Sync user preferences
   static Future<void> savePreferences(SharedPreferences prefs) async {
     if (Firebase.apps.isEmpty) return;
     final language = prefs.getString('fitvisions.language') ?? 'en';

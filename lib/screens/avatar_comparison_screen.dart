@@ -25,6 +25,7 @@ class _AvatarComparisonScreenState extends State<AvatarComparisonScreen> {
   bool busy = false;
   String status = '';
   final results = <Map<String, dynamic>>[];
+  // FV | Pick a reference photo
   Future<void> choose(bool personal, ImageSource source) async {
     if (busy) return;
     try {
@@ -50,6 +51,7 @@ class _AvatarComparisonScreenState extends State<AvatarComparisonScreen> {
     }
   }
 
+  // FV | Test both models with the same inputs
   Future<void> compare() async {
     if (busy) return;
     setState(() {

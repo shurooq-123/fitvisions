@@ -31,6 +31,7 @@ class HistoryPreview extends StatelessWidget {
   }
 }
 
+// FV | Open the original image when available
 void showHistoryResult(BuildContext context, Map<String, dynamic> data) {
   final full = data['imageRef'] is String && data['uid'] == AppDataService.uid;
   final saved = data['editData'];

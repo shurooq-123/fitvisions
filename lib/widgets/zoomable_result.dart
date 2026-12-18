@@ -11,6 +11,7 @@ class ZoomableResult extends StatefulWidget {
 
 class _ZoomableResultState extends State<ZoomableResult> {
   final transform = TransformationController();
+  // FV | Limit zoom to four times the original size
   void zoom(double factor) {
     final scale =
         (transform.value.getMaxScaleOnAxis() * factor).clamp(1.0, 4.0);

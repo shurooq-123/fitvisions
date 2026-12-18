@@ -12,6 +12,7 @@ class AboutScreen extends StatelessWidget {
           child: Column(children: [
             PrototypeLogo(width: 300, symbolOnly: true),
             SizedBox(height: 20),
+            // FV | Show the app overview
             AppText('About Us',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
             SizedBox(height: 12),
