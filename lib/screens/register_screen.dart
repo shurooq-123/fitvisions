@@ -561,6 +561,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         suffixIconConstraints:
             const BoxConstraints(minWidth: 32, minHeight: 32),
         suffixIcon: IconButton(
+          tooltip: tr(hide ? 'Show password' : 'Hide password'),
           padding: EdgeInsets.zero,
           icon: Icon(
             hide ? Icons.visibility_off : Icons.visibility,

@@ -215,6 +215,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         contentPadding: prototypeFieldPadding,
         border: prototypeFieldBorder,
         suffixIcon: IconButton(
+          tooltip: tr(hide ? 'Show password' : 'Hide password'),
           icon: Icon(
             hide ? Icons.visibility_off : Icons.visibility,
             size: 18,

@@ -88,6 +88,17 @@ void main() {
     expect(references, 0);
     expect(state.resultMeasurements['Waist'], '85');
     expect(state.resizeSource, same(bytes));
+    expect(state.previousAvatar, same(bytes));
+    expect(state.previousValues['Waist'], '75');
+    final comparison = find.byKey(const ValueKey('measurement-comparison'),
+        skipOffstage: false);
+    expect(comparison, findsOneWidget);
+    expect(
+        find.descendant(
+            of: comparison,
+            matching: find.byType(Image, skipOffstage: false),
+            skipOffstage: false),
+        findsNWidgets(2));
     state.measures['Waist'].text = '75';
     state.editMeasurement('Waist', '75');
     await tester.runAsync(() async {

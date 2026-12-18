@@ -102,6 +102,8 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
   late final int avatarSeed = Random().nextInt(1 << 31);
   final editedCentimetres = <String, String>{};
   final previousMeasurements = <String, double?>{};
+  Uint8List? previousAvatar;
+  Map<String, String> previousValues = const {};
   int resultRevision = 0;
   late bool inches = widget.measurementsInInches;
   Map<String, String> bodyReferenceMeasurements = const {};
@@ -532,6 +534,13 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
             mapEquals(measurements, resultMeasurements)) {
           resizeSource = null;
         }
+        final compare = widget.avatar &&
+            edit &&
+            output != null &&
+            before.isNotEmpty &&
+            !mapEquals(before, measurements);
+        previousAvatar = compare ? output : null;
+        previousValues = compare ? before : const {};
         output = result;
         lastClothing = clothingPhoto;
         resultRevision++;
@@ -772,31 +781,35 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
       ZoomableResult(
           child: Image.memory(avatarViews[avatarView] ?? output!,
               gaplessPlayback: true,
-              semanticLabel: '${avatarView.label} avatar view')),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        IconButton(
-          tooltip: tr('Previous avatar view'),
-          onPressed: canRotate ? () => rotateAvatar(-1) : null,
-          icon: const Icon(Icons.chevron_left),
-        ),
-        DropdownButton<AvatarViewAngle>(
-          value: avatarView,
-          items: [
-            for (final angle in AvatarViewAngle.values)
-              DropdownMenuItem(value: angle, child: AppText(angle.label)),
-          ],
-          onChanged: !canRotate
-              ? null
-              : (angle) {
-                  if (angle != null) showAvatarView(angle);
-                },
-        ),
-        IconButton(
-          tooltip: tr('Next avatar view'),
-          onPressed: canRotate ? () => rotateAvatar(1) : null,
-          icon: const Icon(Icons.chevron_right),
-        ),
-      ]),
+              semanticLabel:
+                  '${tr('Avatar preview')} ${tr(avatarView.label)}')),
+      Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            IconButton(
+              tooltip: tr('Previous avatar view'),
+              onPressed: canRotate ? () => rotateAvatar(-1) : null,
+              icon: const Icon(Icons.chevron_left),
+            ),
+            DropdownButton<AvatarViewAngle>(
+              value: avatarView,
+              items: [
+                for (final angle in AvatarViewAngle.values)
+                  DropdownMenuItem(value: angle, child: AppText(angle.label)),
+              ],
+              onChanged: !canRotate
+                  ? null
+                  : (angle) {
+                      if (angle != null) showAvatarView(angle);
+                    },
+            ),
+            IconButton(
+              tooltip: tr('Next avatar view'),
+              onPressed: canRotate ? () => rotateAvatar(1) : null,
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ]),
       if (loadingView case final angle?) ...[
         const LinearProgressIndicator(),
         AppText('Generating ${angle.label.toLowerCase()} view…'),
@@ -806,6 +819,69 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.red)),
     ]);
+  }
+
+  Widget comparison(Uint8List previous, Uint8List current) {
+    Widget photo(String label, Uint8List bytes) => Expanded(
+            child: Column(children: [
+          AppText(label,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          AspectRatio(
+              aspectRatio: .65,
+              child: Image.memory(bytes,
+                  fit: BoxFit.contain, excludeFromSemantics: true)),
+        ]));
+    return Card(
+        key: const ValueKey('measurement-comparison'),
+        child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(children: [
+              Semantics(
+                  header: true,
+                  child: AppText('Compare measurements',
+                      style: Theme.of(context).textTheme.titleLarge,
+                      textAlign: TextAlign.center)),
+              const SizedBox(height: 12),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                photo('Before edit', previous),
+                const SizedBox(width: 8),
+                photo('After edit', current),
+              ]),
+              for (final key in [
+                'Height',
+                'Shoulders',
+                'Chest',
+                'Waist',
+                'Hips'
+              ])
+                if (previousValues[key] != resultMeasurements[key] &&
+                    previousValues.containsKey(key) &&
+                    resultMeasurements.containsKey(key))
+                  Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Semantics(
+                          excludeSemantics: true,
+                          label:
+                              '${tr(key)}, ${tr("Before edit")} ${previousValues[key]} ${tr("cm")}, ${tr("After edit")} ${resultMeasurements[key]} ${tr("cm")}',
+                          child: Column(children: [
+                            AppText(key,
+                                style: Theme.of(context).textTheme.titleMedium),
+                            Row(children: [
+                              for (final record in [
+                                previousValues,
+                                resultMeasurements
+                              ])
+                                Expanded(
+                                    child: Text('${record[key]} ${tr("cm")}',
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge)),
+                            ]),
+                          ]))),
+            ])));
   }
 
   Widget measurementCards() {
@@ -1133,7 +1209,12 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
               hasMeasuredPreview
                   ? avatarResult()
                   : ZoomableResult(
-                      child: Image.memory(output!, gaplessPlayback: true)),
+                      child: Image.memory(output!,
+                          semanticLabel:
+                              widget.avatar ? tr("Avatar preview") : null,
+                          gaplessPlayback: true)),
+            if (previousAvatar != null && output != null)
+              comparison(previousAvatar!, output!),
             if (output != null && !widget.geometryOnly)
               Card(
                   child: Padding(

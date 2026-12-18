@@ -155,19 +155,19 @@ class _LoginScreenState extends State<LoginScreen> {
                         passwordField(),
                         const SizedBox(height: 8),
                         Align(
-                          alignment: Alignment.centerRight,
-                          child: GestureDetector(
-                            onTap: () {
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: TextButton(
+                            onPressed: () {
                               Navigator.pushNamed(
                                 context,
                                 '/forgot',
                               );
                             },
                             child: AppText(
-                              'Forget Password ?',
+                              'Forgot Password?',
                               style: TextStyle(
                                 color: AppColors.ink(context, Colors.black87),
-                                fontSize: 13,
+                                fontSize: 15,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -210,19 +210,19 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 18),
                         Center(
-                          child: GestureDetector(
-                            onTap: () {
+                          child: TextButton(
+                            onPressed: () {
                               Navigator.pushNamed(
                                 context,
                                 '/register',
                               );
                             },
-                            child: const AppText(
+                            child: AppText(
                               'Don’t have an account? Sign Up',
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: Color(0xFF85465F),
-                                fontSize: 13,
+                                color: AppColors.ink(context),
+                                fontSize: 15,
                               ),
                             ),
                           ),
@@ -274,6 +274,7 @@ class _LoginScreenState extends State<LoginScreen> {
         contentPadding: prototypeFieldPadding,
         border: prototypeFieldBorder,
         suffixIcon: IconButton(
+          tooltip: tr(hidePassword ? 'Show password' : 'Hide password'),
           padding: EdgeInsets.zero,
           icon: Icon(
             hidePassword ? Icons.visibility_off : Icons.visibility,

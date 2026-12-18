@@ -104,6 +104,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                               contentPadding: prototypeFieldPadding,
                               border: prototypeFieldBorder,
                               suffixIcon: IconButton(
+                                  tooltip: tr(hidePassword
+                                      ? 'Show password'
+                                      : 'Hide password'),
                                   padding: EdgeInsets.zero,
                                   icon: Icon(
                                       hidePassword
@@ -117,11 +120,11 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
                           child: TextButton(
                               onPressed: () =>
                                   Navigator.pushNamed(context, '/adminForgot'),
-                              child: AppText('Forget Password ?',
+                              child: AppText('Forgot Password?',
                                   style: TextStyle(
                                       color: AppColors.ink(
                                           context, Colors.black87),
-                                      fontSize: 12)))),
+                                      fontSize: 15)))),
                       Center(
                           child: PrototypeButton(
                               loading ? 'Signing in...' : 'LOGIN',

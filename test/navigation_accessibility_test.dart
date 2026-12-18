@@ -1,3 +1,4 @@
+import 'package:fitvisions/screens/login_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fitvisions/widgets/custom_back_button.dart';
@@ -5,6 +6,23 @@ import 'package:fitvisions/widgets/account_header.dart';
 import 'package:fitvisions/screens/admin_dashboard_screen.dart';
 
 void main() {
+  testWidgets('Login has accessible password controls and recovery action',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    expect(find.text('Forgot Password?'), findsOneWidget);
+    final show = find.byTooltip('Show password');
+    await tester.ensureVisible(show);
+    await tester.pumpAndSettle();
+    await tester.tap(show);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hide password'), findsOneWidget);
+    expect(
+        tester
+            .getSize(find.widgetWithText(TextButton, 'Forgot Password?'))
+            .height,
+        greaterThanOrEqualTo(48));
+  });
+
   testWidgets('Admin tabs retain dashboard and back returns to it',
       (tester) async {
     final key = GlobalKey<NavigatorState>();

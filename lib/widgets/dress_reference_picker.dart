@@ -59,6 +59,8 @@ Future<DressReference?> chooseDressReference(
                     subtitle: const AppText(
                         'Closest choices first. Fabric and occasions are visual suggestions, not verified product details.'),
                     trailing: IconButton(
+                        tooltip: MaterialLocalizations.of(context)
+                            .closeButtonTooltip,
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(Icons.close))),
                 Expanded(

@@ -80,6 +80,8 @@ class _TryOnMethodScreenState extends State<TryOnMethodScreen> {
                       Align(
                           alignment: Alignment.centerLeft,
                           child: IconButton(
+                              tooltip: MaterialLocalizations.of(context)
+                                  .backButtonTooltip,
                               onPressed: () => Navigator.maybePop(context),
                               icon: const Icon(Icons.arrow_back_ios))),
                     if (widget.dashboard)

@@ -1,3 +1,4 @@
+const assert = require('node:assert/strict');
 const {before, after, test} = require('node:test');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -188,6 +189,13 @@ test('reviewer sees new edits with measurements and exact feedback, never anothe
  await assertSucceeds(batch.commit());
  await assertSucceeds(setDoc(doc(db,'history','alice_login'),{...identity('alice'),title:'Signed in',createdAt:serverTimestamp()}));
  const results=await assertSucceeds(getDocs(query(collection(staff,'history'),orderBy('createdAt','desc'))));
+ const revision=results.docs.find(d=>d.id==='alice_revision').data();
+ assert.deepEqual(revision.editData,edit.editData);
+ assert.ok(revision.createdAt.toMillis()>0);
+ const saved=(await getDoc(doc(db,'measurements','alice'))).data();
+ assert.equal(saved.waist,'92');
+ assert.equal(saved.updatedAt.toMillis(),revision.createdAt.toMillis());
+ await assertFails(getDoc(doc(bob.firestore(),'history','alice_revision')));
  const ids=results.docs.map(d=>d.id);
  if(ids.indexOf('alice_login')<0 || ids.indexOf('alice_revision')<ids.indexOf('alice_login'))throw Error('history order');
  await assertSucceeds(setDoc(doc(db,'feedback','specific_review'),{...identity('alice'),message:'Test review',rating:4,createdAt:serverTimestamp()}));
@@ -198,21 +206,27 @@ test('reviewer sees new edits with measurements and exact feedback, never anothe
 
 test('archive atomic owner-only original and linked timelines',async()=>{
  const db=alice.firestore(), b=writeBatch(db);
+ const original = fs.readFileSync(path.join(__dirname,'../../images/bridal_satin.png'));
  const base={...identity('alice'),createdAt:serverTimestamp()};
- b.set(doc(db,'history/archive'),{...base,title:'Avatar',archiveId:'archive',imageRef:'firestore://archive',partCount:2});
+ b.set(doc(db,'history/archive'),{...base,title:'Avatar',archiveId:'archive',imageRef:'firestore://archive',partCount:3});
  for(const group of ['generated_avatars','edit_history','measurement_history','clothing_designs'])
    b.set(doc(db,group,'archive'),{...base,historyId:'archive'});
- b.set(doc(db,'image_storage/archive'),{...base,kind:'avatar',byteLength:4,partCount:2});
- const path='image_storage/archive/parts/';
- for(const part of ['00','01']) b.set(doc(db,path+part),{bytes:Bytes.fromUint8Array(Uint8Array.from([1,2]))});
+ b.set(doc(db,'image_storage/archive'),{...base,kind:'avatar',byteLength:original.length,partCount:3});
+ const partPath='image_storage/archive/parts/';
+
+ const parts = ['00','01','02'];
+ for(const [i,part] of parts.entries())
+   b.set(doc(db,partPath+part),{bytes:Bytes.fromUint8Array(original.subarray(i*700000,(i+1)*700000))});
  await assertSucceeds(b.commit());
- await assertSucceeds(getDoc(doc(db,path+'00')));
- for(const other of [bob,guest,admin])await assertFails(getDoc(doc(other.firestore(),path+'00')));
+ const restored = await Promise.all(parts.map(async part =>
+   (await getDoc(doc(db,partPath+part))).data().bytes.toUint8Array()));
+ assert.deepEqual(Buffer.concat(restored),original);
+ for(const other of [bob,guest,admin])await assertFails(getDoc(doc(other.firestore(),partPath+'00')));
  await assertFails(getDoc(doc(bob.firestore(),'edit_history/archive')));
- await assertFails(setDoc(doc(db,path+'02'),{bytes:Bytes.fromUint8Array(Uint8Array.from([1]))}));
+ await assertFails(setDoc(doc(db,partPath+'03'),{bytes:Bytes.fromUint8Array(Uint8Array.from([1]))}));
  await assertFails(setDoc(doc(bob.firestore(),'measurement_history/fake'),{...identity('bob'),createdAt:serverTimestamp(),historyId:'archive'}));
  const del=writeBatch(db);
- for(const key of [path+'00',path+'01','image_storage/archive'])del.delete(doc(db,key));
+ for(const key of [...parts.map(part=>partPath+part),'image_storage/archive'])del.delete(doc(db,key));
  await assertSucceeds(del.commit());
 });
 

@@ -30,6 +30,8 @@ class AdminSystemScreen extends StatelessWidget {
                   Align(
                       alignment: Alignment.centerLeft,
                       child: IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .backButtonTooltip,
                           onPressed: () => Navigator.maybePop(context),
                           icon: const Icon(Icons.arrow_back_ios, size: 28))),
                   const SizedBox(height: 25),

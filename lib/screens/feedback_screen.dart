@@ -89,11 +89,13 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       5,
                       (i) => Expanded(
                           child: IconButton(
+                              tooltip: '${tr("Ratings")} ${i + 1}/5',
                               padding: EdgeInsets.zero,
                               onPressed: () => setState(() => rating = i + 1),
                               icon: Icon(
                                   i < rating ? Icons.star : Icons.star_border,
-                                  color: Colors.amber,
+                                  color: AppColors.adaptive(context,
+                                      const Color(0xFF925500), Colors.amber),
                                   size: 32))))),
               const SizedBox(height: 16),
               const Align(

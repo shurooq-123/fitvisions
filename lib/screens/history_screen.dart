@@ -199,6 +199,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         const EdgeInsetsDirectional.only(start: 4, end: 12),
                     child: Row(children: [
                       IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .backButtonTooltip,
                           onPressed: () => Navigator.maybePop(context),
                           icon: const Icon(Icons.arrow_back_ios_new, size: 21)),
                       const Expanded(
