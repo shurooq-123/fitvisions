@@ -53,6 +53,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
   List<RecommendationLook> recommendationLooks = [];
   String skinTone = 'No preference';
   AvatarGender? gender;
+  bool manualCategory = false;
   bool tryingOn = false;
   Uint8List? savedOutfit;
   static const skinTones = ['Fair', 'Light', 'Medium', 'Tan', 'Deep'];
@@ -80,6 +81,12 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
             'recommendations.${widget.designRecommendations ? 'design.' : ''}$owner');
         if (cached != null && widget.clothingContext.isEmpty) {
           final data = jsonDecode(cached) as Map<String, dynamic>;
+          // FV | Restore the selected category with its saved design.
+          if (widget.designRecommendations) {
+            gender ??= AvatarGender.values
+                .where((option) => option.name == data['gender'])
+                .firstOrNull;
+          }
           recommendation = data['answer'] as String?;
           try {
             recommendationLooks =
@@ -302,6 +309,11 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
           : 'Enter your question.');
       return;
     }
+    // FV | Require an explicit clothing category for older saved looks.
+    if (widget.recommendations && gender == null) {
+      setState(() => error = 'Select Female or Male.');
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
@@ -316,41 +328,43 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
       final answer = localAnswer ??
           await (widget.request ?? AiGenerationService.assistance)(
               // FV | Choose chat or recommendations
-              widget.recommendations ? '/recommendations' : '/chat', {
-            'language': AppLanguage.locale.value.languageCode,
-            if (widget.recommendations) ...{
-              // FV | Send measurements only for avatar recommendations
-              if (!widget.designRecommendations) 'measurements': measurements,
-              'recommendationMode':
-                  widget.designRecommendations ? 'design' : 'avatar',
-              'skinTone': skinTone,
-              'structuredLooks': true,
-              if (gender != null) 'gender': gender!.name,
-              if ((widget.referenceImage ?? savedOutfit) != null)
-                'image': await AiGenerationService.reference(
-                    (widget.referenceImage ?? savedOutfit)!),
-              'preferences': (widget.clothingContext.isEmpty
-                      ? text
-                      : '${widget.clothingContext}. $text')
-                  .substring(
-                      0,
-                      (widget.clothingContext.isEmpty
-                              ? text
-                              : '${widget.clothingContext}. $text')
-                          .length
-                          .clamp(0, 500))
-            } else
-              'messages': (pending.length > 11
-                      ? pending.sublist(pending.length - 11)
-                      : pending)
-                  .map((m) => {
-                        'role': m['role'],
-                        'content': m['content']!.length > 2000
-                            ? m['content']!.substring(0, 2000)
-                            : m['content']
-                      })
-                  .toList(),
-          });
+              widget.recommendations ? '/recommendations' : '/chat',
+              {
+                'language': AppLanguage.locale.value.languageCode,
+                if (widget.recommendations) ...{
+                  // FV | Send measurements only for avatar recommendations
+                  if (!widget.designRecommendations)
+                    'measurements': measurements,
+                  'recommendationMode':
+                      widget.designRecommendations ? 'design' : 'avatar',
+                  'skinTone': skinTone,
+                  'structuredLooks': true,
+                  if (gender != null) 'gender': gender!.name,
+                  if ((widget.referenceImage ?? savedOutfit) != null)
+                    'image': await AiGenerationService.reference(
+                        (widget.referenceImage ?? savedOutfit)!),
+                  'preferences': (widget.clothingContext.isEmpty
+                          ? text
+                          : '${widget.clothingContext}. $text')
+                      .substring(
+                          0,
+                          (widget.clothingContext.isEmpty
+                                  ? text
+                                  : '${widget.clothingContext}. $text')
+                              .length
+                              .clamp(0, 500))
+                } else
+                  'messages': (pending.length > 11
+                          ? pending.sublist(pending.length - 11)
+                          : pending)
+                      .map((m) => {
+                            'role': m['role'],
+                            'content': m['content']!.length > 2000
+                                ? m['content']!.substring(0, 2000)
+                                : m['content']
+                          })
+                      .toList(),
+              });
       if (!mounted) return;
       // FV | Parse suggested looks
       final looks = widget.recommendations
@@ -363,7 +377,7 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
         for (var index = 0; index < 3; index++) {
           final visual = await (widget.imageGenerator ??
                   AiGenerationService.generate)(
-              'Create ONE complete clothing look, option ${index + 1} of 3, using exactly this option: ${looks[index].imageInstructions}. Render the specified cut, textile texture, weight and drape visibly; do not use the other options. Category and reference construction override any conflicting advice. Distinct colours are sufficient; never invent a different garment type. Show one photorealistic adult fashion model wearing the complete outfit, with visible face and hands matching the explicitly selected $skinTone skin tone consistently. Do not copy the reference person skin tone. No text or collages. Styling goal: $text. ${widget.designRecommendations ? 'Use a fixed standard display body. Base styling ONLY on the supplied design choices and skin tone. No measurement, height, weight, body-shape or size advice.' : 'Body measurements in centimetres: ${jsonEncode(measurements)}. Adjust fit gently to these proportions without changing garment identity, length, sleeves, layers or signature embroidery.'} Colour-only variations are allowed. ${gender == null ? "" : "Saved garment gender category: ${gender!.name}."} User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Preserve the SAME garment category and regional construction as the reference and context: ${widget.clothingContext}. Use exactly the reference category: female Omani three-piece means knee-length dishdasha, visible embroidered sirwal and embroidered lihaf with EXACTLY the same base hue and shade. Preserve vivid patterned Breesam silk and raised chest/cuff SHAK beadwork. Dhofari means one velvet dress with ankle-length front, long rear train, chest/cuff/hem embroidery and NO visible trousers. Mukhawar means a long flowing dress with raised chest and cuff SHAK bead/crystal work and matching sheila, NO train. Sewn beadwork is part of the garment, not optional jewellery. Male Omani means an ankle-length collarless dishdasha, never a female three-piece. Keep the reference headwear: kumma is an embroidered cap; mussar is woven wrapped headwear fully covering the cap. Preserve the selected type and colour, never substitute one for the other or show a bare head. Never mix these constructions or substitute a sari, shalwar kameez or western outfit. Graduation stays a plain long-sleeved academic gown with no traditional embroidery or jewellery. Add regional jewellery only to traditional clothing. Natural anatomy, two arms and hands, intact fabric, clean seams; no fused limbs, duplicate garments, warped hems or floating ornaments. Use a different flattering colour palette in each of the 3 options, coordinated with the selected skin tone. Show the full garments without cropping.',
+              'Create ONE complete clothing look, option ${index + 1} of 3, using exactly this option: ${looks[index].imageInstructions}. Render the specified cut, textile texture, weight and drape visibly; do not use the other options. Category and reference construction override any conflicting advice. Distinct colours are sufficient; never invent a different garment type. Use only ${gender!.name} clothing. Show one photorealistic adult ${gender!.subject} fashion model wearing the complete outfit, with visible face and hands matching the explicitly selected $skinTone skin tone consistently. Do not copy the reference person skin tone. No text or collages. Styling goal: $text. ${widget.designRecommendations ? 'Use a fixed standard display body. Base styling ONLY on the supplied design choices and skin tone. No measurement, height, weight, body-shape or size advice.' : 'Body measurements in centimetres: ${jsonEncode(measurements)}. Adjust fit gently to these proportions without changing garment identity, length, sleeves, layers or signature embroidery.'} Colour-only variations are allowed. Preserve the ${gender!.name} category even if the reference model differs. User-selected skin tone: $skinTone; use the flattering colour suggestions from the advice. Preserve the SAME garment category and regional construction as the reference and context: ${widget.clothingContext}. Use exactly the reference category: female Omani three-piece means knee-length dishdasha, visible embroidered sirwal and embroidered lihaf with EXACTLY the same base hue and shade. Preserve vivid patterned Breesam silk and raised chest/cuff SHAK beadwork. Dhofari means one velvet dress with ankle-length front, long rear train, chest/cuff/hem embroidery and NO visible trousers. Mukhawar means a long flowing dress with raised chest and cuff SHAK bead/crystal work and matching sheila, NO train. Sewn beadwork is part of the garment, not optional jewellery. Male Omani means an ankle-length collarless dishdasha, never a female three-piece. Keep the reference headwear: kumma is an embroidered cap; mussar is woven wrapped headwear fully covering the cap. Preserve the selected type and colour, never substitute one for the other or show a bare head. Never mix these constructions or substitute a sari, shalwar kameez or western outfit. Graduation stays a plain long-sleeved academic gown with no traditional embroidery or jewellery. Add regional jewellery only to traditional clothing. Natural anatomy, two arms and hands, intact fabric, clean seams; no fused limbs, duplicate garments, warped hems or floating ornaments. Use a different flattering colour palette in each of the 3 options, coordinated with the selected skin tone. Show the full garments without cropping.',
               [
                 if ((widget.referenceImage ?? savedOutfit) != null)
                   (widget.referenceImage ?? savedOutfit)!
@@ -493,6 +507,30 @@ class _AiAssistanceScreenState extends State<AiAssistanceScreen> {
                   ),
                 ),
               const SizedBox(height: 12),
+              if (!loadingProfile &&
+                  widget.initialGender == null &&
+                  (gender == null || manualCategory)) ...[
+                DropdownButtonFormField<AvatarGender>(
+                  initialValue: gender,
+                  decoration:
+                      InputDecoration(labelText: tr('Gender / clothing style')),
+                  items: [
+                    for (final option in AvatarGender.values)
+                      DropdownMenuItem(
+                          value: option,
+                          child: AppText(
+                              option == AvatarGender.male ? 'Male' : 'Female')),
+                  ],
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() {
+                            manualCategory = true;
+                            gender = value;
+                            error = null;
+                          }),
+                ),
+                const SizedBox(height: 12),
+              ],
               DropdownButtonFormField<String>(
                 key: ValueKey(skinTone),
                 initialValue: skinTones.contains(skinTone) ? skinTone : null,

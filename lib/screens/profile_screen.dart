@@ -106,6 +106,8 @@ class ProfileScreen extends StatelessWidget {
                                           builder: (_) =>
                                               const AiAssistanceScreen(
                                                   recommendations: true)))),
+                              menu(context, Icons.picture_as_pdf_outlined,
+                                  'Reports', '/reports'),
                               // FV | Show language and theme settings
                               const AppearanceSwitch(),
                               const LanguageSelector(),

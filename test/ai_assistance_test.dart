@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:fitvisions/services/avatar_gender.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,6 +74,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: AiAssistanceScreen(
             recommendations: true,
+            initialGender: AvatarGender.female,
             initialMeasurements: const {
               'Height': '170',
               'Chest': '93',
@@ -118,6 +120,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: AiAssistanceScreen(
             recommendations: true,
+            initialGender: AvatarGender.female,
             initialMeasurements: const {
               'Height': '170',
               'Chest': '93',
@@ -143,6 +146,7 @@ void main() {
     expect(find.text('Gender'), findsNothing);
     expect(find.text('Waist: 75 cm'), findsOneWidget);
     expect(sent!['skinTone'], 'Deep');
+    expect(sent!['gender'], 'female');
     expect(sent!['preferences'], contains('exact same clothing category'));
     expect(sent!['measurements']['Shoulders'], '40');
     expect(sent!['measurements']['Waist'], '75');
@@ -201,5 +205,29 @@ void main() {
         find.text(
             'Save valid measurements in Generate Avatar before requesting recommendations.'),
         findsWidgets);
+  });
+  testWidgets('Legacy designs require a category before AI runs',
+      (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: AiAssistanceScreen(
+      recommendations: true,
+      designRecommendations: true,
+      request: (path, data) async {
+        calls++;
+        return stylingAnswer();
+      },
+    )));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Deep').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Get recommendations'));
+    await tester.tap(find.text('Get recommendations'));
+    await tester.pumpAndSettle();
+    expect(calls, 0);
+    expect(find.text('Select Female or Male.'), findsWidgets);
   });
 }

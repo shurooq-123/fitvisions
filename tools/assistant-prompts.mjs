@@ -15,7 +15,7 @@ export function assistantMessages(path,data) {
  if(typeof data.preferences!=='string'||data.preferences.trim().length<1||data.preferences.length>500)throw Error('Enter clothing or colour preferences');
  const skinTones=['No preference','Fair','Light','Medium','Tan','Deep'];
  if(data.skinTone!==undefined&&!skinTones.includes(data.skinTone))throw Error('Invalid skin tone');
- if(data.gender!==undefined&&!['female','male'].includes(data.gender))throw Error('Invalid gender');
+ if(!['female','male'].includes(data.gender))throw Error('Invalid gender');
  const chart=[['XS',84,66,90],['S',90,72,96],['M',96,78,102],['L',104,86,110],['XL',112,94,118],['XXL',120,102,126],['XXXL',128,110,134]];
  const candidate=design?null:chart.find(r=>Number(m.Chest)<=r[1]&&Number(m.Waist)<=r[2]&&Number(m.Hips)<=r[3]);
  const baseline=candidate?.[0]??'Outside this illustrative chart';
@@ -25,6 +25,7 @@ export function assistantMessages(path,data) {
   const regional=original.slice(original.indexOf('If a selected garment'),original.indexOf('Respect explicitly selected gender')).replace('palette and measured fit','palette');
   result[0].content=system+' Recommend exactly 3 design variations using ONLY the supplied previous design choices, reference garment and explicitly selected skin tone. No measurements, height, weight, body-shape, size or fit advice. Suggest appropriate fabrics and colours for the chosen garment and occasion. '+regional;
  } else result[0].content += ' ' + fabricAndCutGuidance;
+ result[0].content+=' All looks must use the selected '+data.gender+' clothing category, even when the reference model differs.';
  if(data.structuredLooks===true) result[0].content += ` Output ONLY valid JSON: {"looks":[{"cut":"...","fabric":"...","colours":"..."}, ...]}. Exactly 3 distinct looks. All values in ${language}. Each cut and fabric value is one short sentence, at most 120 characters, naming the cut/fabric and why it suits the supplied ${design?"design choices and garment":"measurements or garment"}. Colours at most 100 characters. No markdown, other keys, prose, headings or size table. Each option must specify a concrete fabric and a compatible cut; descriptions will be shown beneath and used to generate that exact image.`;
  if(data.image!==undefined){
   if(typeof data.image!=='string'||data.image.length>1500000||! /^[A-Za-z0-9+/]+={0,2}$/.test(data.image))throw Error('Invalid outfit image');

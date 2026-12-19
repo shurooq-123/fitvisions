@@ -7,6 +7,13 @@ import 'package:printing/printing.dart';
 import '../services/app_data_service.dart';
 import '../widgets/prototype_ui.dart';
 
+String? reportOwner(String uid, bool admin, String? requested) {
+  if (uid.trim().isEmpty || (!admin && requested != null && requested != uid)) {
+    throw StateError('Invalid report owner');
+  }
+  return admin ? requested : uid;
+}
+
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key, this.userId, this.userName});
   final String? userId, userName;
@@ -19,7 +26,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
   String? error;
   Uint8List? pdf;
   String selected = 'Activity';
-  String? get filterUid => widget.userId;
+
   // FV | Collect report data
   Future<void> generate() async {
     setState(() {
@@ -36,17 +43,21 @@ class _ReportsScreenState extends State<ReportsScreen> {
               .get(const GetOptions(source: Source.server)))
           .data();
       final admin = profile?['role'] == 'admin';
-      if (!admin) throw StateError('Administrator access required');
+      // FV | Only admins may export another account or all records.
+      if (profile == null || profile['archived'] == true) {
+        throw StateError('Account unavailable');
+      }
+      final filterUid = reportOwner(user.uid, admin, widget.userId);
       final name =
-          '${profile?['firstName'] ?? ''} ${profile?['lastName'] ?? ''}'.trim();
+          '${profile['firstName'] ?? ''} ${profile['lastName'] ?? ''}'.trim();
       final collection = {
         'Activity': 'history',
         'Subscriptions and payments': 'payments',
         'Feedback': 'feedback'
       }[selected]!;
       Query<Map<String, dynamic>> query = db.collection(collection);
-      if (filterUid?.trim().isNotEmpty == true) {
-        query = query.where('uid', isEqualTo: filterUid!.trim());
+      if (filterUid != null) {
+        query = query.where('uid', isEqualTo: filterUid);
       }
       final records = (await query.get(const GetOptions(source: Source.server)))
           .docs
@@ -57,13 +68,20 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 0)
             .compareTo(
                 (a['createdAt'] as Timestamp?)?.millisecondsSinceEpoch ?? 0));
-      final targetProfile = filterUid == null ? null : (await db.collection('users').doc(filterUid).get(const GetOptions(source: Source.server))).data();
+      final targetProfile = filterUid == null
+          ? null
+          : (await db
+                  .collection('users')
+                  .doc(filterUid)
+                  .get(const GetOptions(source: Source.server)))
+              .data();
       // FV | Generate the PDF report
       final bytes = await buildReportPdf(
           selected: selected,
-          name: widget.userName ?? name,
+          name: admin ? widget.userName ?? name : name,
           admin: admin,
-          records: records, profile: targetProfile);
+          records: records,
+          profile: targetProfile);
       if (mounted) setState(() => pdf = bytes);
     } catch (_) {
       if (mounted) {
@@ -89,7 +107,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
           if (snapshot.connectionState == ConnectionState.waiting)
             return const Scaffold(
                 body: Center(child: CircularProgressIndicator()));
-          if (snapshot.data?.data()?['role'] != 'admin')
+          final data = snapshot.data?.data();
+          if (data == null ||
+              data['archived'] == true ||
+              (widget.userId != null && data['role'] != 'admin'))
             return const Scaffold(
                 body: Center(child: AppText('Administrator access required')));
           return reportContent(context);
@@ -114,8 +135,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       pdf = null;
                     })),
         const SizedBox(height: 16),
-        const AppText(
-            'Administrator reports. Keep downloaded reports private.'),
+        const AppText('Keep downloaded reports private.'),
         const SizedBox(height: 16),
         PrototypeButton('Generate report', onPressed: busy ? null : generate),
         if (busy) const LinearProgressIndicator(),

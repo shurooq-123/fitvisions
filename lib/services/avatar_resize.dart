@@ -97,8 +97,17 @@ Future<Uint8List> resizeDressedAvatar(
 
     // FV | Scale each body region independently
     final chest = scale('Chest', .27, .49);
-    final waist = scale('Waist', .405, .53);
+    final requestedWaist = scale('Waist', .405, .53);
     final hip = scale('Hips', .52, .38);
+    // FV | Ease isolated waist changes to avoid stretching the sleeves.
+    // Keep shared increases across the torso for larger sizes.
+    final adjacent = ((chest + hip) / 2)
+        .clamp(math.min(1.0, requestedWaist), math.max(1.0, requestedWaist))
+        .toDouble();
+    final delta = requestedWaist - adjacent;
+    final waist = calibrate || requestedWaist == 1
+        ? requestedWaist
+        : adjacent + delta.sign * .18 * (1 - math.exp(-delta.abs() / .18));
     final shoulders = scale('Shoulders', .205, 1.14);
     final thigh = calibrate ? scale('Hips', .62, .33) : hip;
     final calf = calibrate ? scale('Hips', .78, .26) : 1 + (hip - 1) * .78;

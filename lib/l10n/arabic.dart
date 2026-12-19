@@ -824,6 +824,7 @@ const arabic = <String, String>{
       "تعذر تحميل التقييمات. تحقق من الاتصال وصلاحيات الأدمن.",
   "Could not save the request. Please try again.":
       "تعذر حفظ الطلب. أعد المحاولة.",
+  "Keep downloaded reports private.": "حافظ على خصوصية التقارير المحمّلة.",
   "Reports": "التقارير",
   "Activity": "النشاط",
   "Subscriptions and payments": "الاشتراكات والمدفوعات",

@@ -92,7 +92,7 @@ export async function deliverPush(doc,token) {
  const devices=await listDocuments(`users/${encodeURIComponent(uid)}/devices`,token);
  let sent=0,failed=0,accepted=0;
  for(const device of devices) {
-  const deviceData=decode(device.fields);const deviceToken=deviceData.token;if(!deviceToken)continue;
+  const deviceData=decode(device.fields);const deviceToken=deviceData.token;if(!deviceToken || deviceData.invalidToken===true)continue;
   const receipt='device_'+createHash('sha256').update(deviceToken).digest('hex').slice(0,24);
   if(data[receipt]===true){accepted++;continue;}
   const response=await fetch(`https://fcm.googleapis.com/v1/projects/${project}/messages:send`,{
@@ -105,7 +105,7 @@ export async function deliverPush(doc,token) {
   else {
    const error=await response.json();
    const unregistered=error.error?.details?.some(d=>d.errorCode==='UNREGISTERED');
-   if(unregistered){await api(device.name.split('/documents/')[1],token,'DELETE');}
+   if(unregistered){await patch(device.name.split('/documents/')[1],token,{invalidToken:true});}
    else {failed++;console.log(`Push not accepted: HTTP ${response.status}, ${error.error?.status??'unknown'}`);}
   }
  }
@@ -159,13 +159,23 @@ export async function tick() {
   }
   const notices=await queryDocuments('notifications','pushPending','EQUAL',{booleanValue:true},token);
   let accepted=0;
-  for(const doc of notices){const data=decode(doc.fields);if(data.pushPending===true)accepted+=(await deliverPush(doc,token)).sent;}
+  for(const doc of notices){const data=decode(doc.fields);if(data.pushPending!==true)continue;
+   // FV | One failed delivery must not block the other devices.
+   try{accepted+=(await deliverPush(doc,token)).sent;}
+   catch(e){console.log('Push will retry:',e.status??'network');}}
   console.log(`Notification check completed. Push messages accepted: ${accepted}.`);
  }catch(e){console.log(`Notification check failed: ${e.message}`);}finally{busy=false;}
 }
-if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]){
- await tick();setInterval(tick,30000);
+// FV | Start one notification loop per local mail process.
+let timer;
+export function startNotificationWorker(){
+ if(timer)return;
+ timer=setInterval(tick,30000);
+ void tick();
  console.log('Local notification worker running; keep this laptop awake for scheduled reminders.');
+}
+if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]){
+ startNotificationWorker();
 }
 
 // Run from the project root after Firebase CLI login:

@@ -27,7 +27,7 @@ void main() {
             .where((a) => a > 127)
             .length;
     expect(width(117), lessThan(80));
-    expect(width(165), greaterThan(80));
+    expect(width(165), inInclusiveRange(81, 95));
     expect(width(196), closeTo(80, 2));
     expect(width(45), 28);
     out.dispose();

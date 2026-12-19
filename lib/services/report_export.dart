@@ -22,7 +22,7 @@ Future<Uint8List> buildReportPdf(
     if (selected == 'Subscriptions and payments') {
       final created = d['createdAt'];
       final end = d['expiresAt'] ??
-          (created is Timestamp
+          (created is Timestamp && SubscriptionAccess.planMonths(d) > 0
               ? Timestamp.fromDate(SubscriptionAccess.expiry(
                   created.toDate(), SubscriptionAccess.planMonths(d)))
               : null);

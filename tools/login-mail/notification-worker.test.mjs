@@ -31,3 +31,17 @@ test('FCM payload includes OS notification for background and retry receipt prev
  };
  try {assert.equal((await deliverPush(doc,'test')).sent,1);await deliverPush({...doc,fields:{...doc.fields,...saved}},'test');assert.equal(sends,1);assert.equal(saved.pushSent.booleanValue,true);}finally{globalThis.fetch=original;}
 });
+
+test('Expired device tokens are marked invalid without deleting the record',async()=>{
+ const original=globalThis.fetch;
+ const doc={name:'x/documents/notifications/n',fields:{uid:{stringValue:'u'},title:{stringValue:'Payment'},body:{stringValue:'Test'},pushPending:{booleanValue:true}}};
+ let marked=false;
+ globalThis.fetch=async(url,options)=>{
+  assert.notEqual(options.method,'DELETE');
+  if(url.includes('fcm.googleapis.com'))return Response.json({error:{details:[{errorCode:'UNREGISTERED'}]}},{status:404});
+  if(url.includes('/devices?'))return Response.json({documents:[{name:'x/documents/users/u/devices/t',fields:{token:{stringValue:'expired'}}}]});
+  if(options.method==='PATCH')marked=JSON.parse(options.body).fields.invalidToken.booleanValue;
+  return Response.json({fields:{archived:{booleanValue:false}}});
+ };
+ try{await deliverPush(doc,'test');assert.equal(marked,true);}finally{globalThis.fetch=original;}
+});

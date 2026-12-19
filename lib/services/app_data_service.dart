@@ -361,6 +361,8 @@ class AppDataService {
     if (await hasActiveSubscription())
       throw StateError('You already have an active subscription.');
     final months = SubscriptionAccess.planMonths(sub);
+    // FV | Do not create a zero-length payment for an incomplete legacy plan.
+    if (months == 0) throw StateError('This plan is no longer available.');
     final now = DateTime.now().toUtc();
     const offset = Duration(hours: 4);
     final end =
