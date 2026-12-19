@@ -89,9 +89,33 @@ Future<Uint8List> resizeDressedAvatar(
                 (centers[at(t)] - w / 2).abs() > w * .065 ||
                 median(t) < length * .09 ||
                 median(t) > length * .55))) return source;
+    // A saved avatar may be slimmer than its recorded measurements.
+    // Recover part of the missing volume only on coordinated size increases.
+    final growth = ['Chest', 'Waist', 'Hips'].map(ratio).reduce(math.min) - 1;
+    final oldHeight = double.tryParse(before['Height'] ?? '') ?? 0;
+    final recover = !calibrate &&
+        !cropped &&
+        oldHeight > 0 &&
+        growth > 0 &&
+        head > length * .06 &&
+        head < length * .19 &&
+        [.28, .395, .52].every((t) =>
+            median(t) > length * .09 &&
+            (centers[at(t)] - w / 2).abs() < w * .08);
     double scale(String key, double t, double factor) {
-      if (!calibrate)
-        return math.pow(ratio(key), .9).toDouble().clamp(.62, 1.7);
+      if (!calibrate) {
+        final relative = math.pow(ratio(key), .9).toDouble().clamp(.62, 1.7);
+        if (!recover) return relative;
+        final target = value(key) * factor * length / (oldHeight * median(t));
+        final room = (target - relative).clamp(0.0, .45);
+        final weight = key == 'Waist'
+            ? .65
+            : key == 'Chest'
+                ? .38
+                : .5;
+        return (relative + room * weight * (growth / .14).clamp(0.0, 1.0))
+            .clamp(.62, 1.7);
+      }
       final gain = value(key) * factor * length / (height * median(t));
       if (gain < 1 && value(key) > 0) {
         // Small presets can start from a medium render. Limit correction
@@ -206,6 +230,10 @@ Future<Uint8List> resizeDressedAvatar(
     final bodyHeight = length - headHeight;
     final newHeight =
         math.max(h, (bodyHeight * sy + headHeight + top + h - bottom).ceil());
+    // A sleeve crossing the backdrop threshold can change a single row's
+    // detected width abruptly. Anchor the warp to the entire torso instead.
+    final torsoRows = widths.sublist(at(.26), at(.55))..sort();
+    final torsoSpan = torsoRows[torsoRows.length ~/ 2];
     final base = newHeight - (h - bottom);
     for (int y = 0; y < newHeight; y++) {
       final offset = y - base;
@@ -233,10 +261,10 @@ Future<Uint8List> resizeDressedAvatar(
       final t = (src - top) / unit;
       final blend = math.min((t - .21) / .10, (.59 - t) / .11).clamp(0.0, 1.0);
       final extra = (sx - 1).clamp(0.0, .65) * blend;
-      if (extra == 0 || widths[row] < 8) {
+      if (extra == 0 || torsoSpan < 8) {
         strip(0, w.toDouble(), left, w * sx);
       } else {
-        final half = widths[row] * .26;
+        final half = torsoSpan * .26;
         final middle = w / 2;
         final inner = half * (sx + extra * .38);
         final side = sx - extra * .78;

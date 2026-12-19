@@ -77,6 +77,25 @@ void main() {
     expect(rows[start + (height * .245).round()] / height, closeTo(1.4, .06));
     result.dispose();
     decoder.dispose();
+    // A narrow saved XXL should gain more at the waist than the shoulders.
+    Map<String, String> preset(String size) => {
+          ...bodySizePreset(size, 120),
+          'Shoulders': avatarSizeRows.firstWhere((r) => r.first == size).last,
+        };
+    final refit = await resizeDressedAvatar(png, preset('XXL'), preset('4XL'));
+    final fitCodec = await ui.instantiateImageCodec(refit);
+    final fitImage = (await fitCodec.getNextFrame()).image;
+    final fitPixels = (await fitImage.toByteData())!;
+    int fitWidth(int y) =>
+        List.generate(240, (x) => fitPixels.getUint8((240 * y + x) * 4 + 3))
+            .where((a) => a > 127)
+            .length;
+    expect(fitWidth(93), lessThan(108));
+    expect(fitWidth(119), greaterThan(110));
+    expect(fitWidth(158), greaterThan(120));
+    expect(fitWidth(197), greaterThan(87));
+    fitImage.dispose();
+    fitCodec.dispose();
     var last = List.filled(5, 0);
     for (final row in avatarSizeRows.skip(4)) {
       final values = {
