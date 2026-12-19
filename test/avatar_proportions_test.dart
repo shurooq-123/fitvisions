@@ -5,6 +5,18 @@ import 'package:fitvisions/services/avatar_resize.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Unusual dimensions prompt review without rejecting input', () {
+    for (final row in avatarSizeRows) {
+      expect(
+          unusualAvatarProportions(
+              {...bodySizePreset(row.first, 170), 'Shoulders': row.last}),
+          isFalse);
+    }
+    final extreme = {...bodySizePreset('M', 50), 'Shoulders': '70'};
+    expect(validAvatarMeasurements(extreme), isTrue);
+    expect(unusualAvatarProportions(extreme), isTrue);
+  });
+
   test('Wider waist and smaller chest affect separate rows of a full figure',
       () async {
     final recorder = ui.PictureRecorder();
@@ -49,6 +61,22 @@ void main() {
         .asUint8List();
     image.dispose();
     pic.dispose();
+    final extreme = {...bodySizePreset('M', 50), 'Shoulders': '70'};
+    final resized =
+        await resizeDressedAvatar(png, extreme, extreme, calibrate: true);
+    final decoder = await ui.instantiateImageCodec(resized);
+    final result = (await decoder.getNextFrame()).image;
+    final rgba = (await result.toByteData())!;
+    int span(int y) => List.generate(
+            result.width, (x) => rgba.getUint8((y * result.width + x) * 4 + 3))
+        .where((a) => a > 127)
+        .length;
+    final rows = List.generate(result.height, span);
+    final start = rows.indexWhere((w) => w > 0);
+    final height = rows.lastIndexWhere((w) => w > 0) - start + 1;
+    expect(rows[start + (height * .245).round()] / height, closeTo(1.4, .06));
+    result.dispose();
+    decoder.dispose();
     var last = List.filled(5, 0);
     for (final row in avatarSizeRows.skip(4)) {
       final values = {

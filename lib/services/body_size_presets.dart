@@ -52,7 +52,7 @@ const measurementLimits = <String, (double, double)>{
   'Chest': (81, 140),
   'Waist': (63, 122),
   'Hips': (87, 146),
-  'Shoulders': (36, 56.5),
+  'Shoulders': (36, 70),
 };
 // FV | Explain invalid measurements
 String? measurementError(String key, String? raw) {
@@ -76,3 +76,17 @@ bool completeBodyMeasurements(Map<String, String> values) => [
 bool validAvatarMeasurements(Map<String, String> values) =>
     completeBodyMeasurements(values) &&
     measurementError('Shoulders', values['Shoulders']) == null;
+
+// A plausibility hint, separate from required fields and numeric limits.
+bool unusualAvatarProportions(Map<String, String> values) {
+  if (!validAvatarMeasurements(values)) return false;
+  double read(String key) => double.tryParse(values[key] ?? '') ?? 0;
+  final height = read('Height');
+  final shoulders = read('Shoulders');
+  return shoulders > height * .40 ||
+      shoulders > read('Chest') * .62 ||
+      read('Waist') > height ||
+      read('Hips') > height * 1.15 ||
+      read('Chest') > height * 1.10 ||
+      read('Waist') > read('Chest') * 1.4;
+}

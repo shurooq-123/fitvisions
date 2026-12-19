@@ -486,6 +486,27 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
           : 'Choose a colour or change a measurement first.');
       return;
     }
+    if (widget.avatar && unusualAvatarProportions(measurements)) {
+      final ar = Directionality.of(context) == TextDirection.rtl;
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(ar ? 'تأكّد من المقاسات' : 'Check measurements'),
+          content: Text(ar
+              ? 'هذه النسب غير معتادة. تأكّد من المقاسات بالسنتيمتر. قد تختلف الصورة عن الأرقام المدخلة.'
+              : 'These proportions look unusual. Check your measurements in cm. The image may differ from these values.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: Text(ar ? 'مراجعة' : 'Review')),
+            TextButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: Text(ar ? 'متابعة' : 'Continue')),
+          ],
+        ),
+      );
+      if (!mounted || proceed != true) return;
+    }
     if (widget.avatar && !widget.openHistoryEditor) {
       retainedRoute = ModalRoute.of(context);
       AvatarGenerationNavigation.retain(retainedRoute);

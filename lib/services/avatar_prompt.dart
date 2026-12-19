@@ -57,13 +57,18 @@ String cloudMeasuredAvatarPrompt(
   final waist = double.parse(measurements['Waist']!);
   final hips = double.parse(measurements['Hips']!);
   final shoulder = measurements['Shoulders'];
+  final shape = regionalFit(measurements) +
+      (waist >= 106 && hips >= 122 && chest >= 116
+          ? 'Plus-size adult. Relaxed sloping shoulders, rounded lower abdomen. Avoid a V-torso, shoulder pads and a pinched waist. '
+          : '');
   final build = regionalShape(measurements) +
       'Match sleeves, upper arms and hands to upper build, thighs and calves to hips. Show belly projection and seat through natural fabric drape. ' +
       (hasPortrait ? '' : 'Reflect overall fullness in neck and cheeks. ') +
       switch (waist) {
         >= 122 =>
           'A distinctly very full build with a large abdomen, with independently measured chest, shoulders and hips, matching the reference silhouette.',
-        >= 114 => 'A very full build with a prominent abdomen in profile.',
+        >= 114 =>
+          'A very full build with a prominent abdomen visible from the front and in profile.',
         >= 106 => 'A visibly full build with a strongly rounded abdomen.',
         >= 98 => 'A full build with a clearly projecting abdomen.',
         >= 90 => 'A moderately full build with a visibly rounded abdomen.',
@@ -107,7 +112,7 @@ String cloudMeasuredAvatarPrompt(
           : _blankAvatarFace;
   String relative(double value) => (100 * value / height).toStringAsFixed(1);
   if (bodyReference) {
-    return 'Generate ONE realistic full-body adult ${gender?.subject ?? 'human'} for a fashion fitting. '
+    return 'Generate ONE realistic full-body adult ${gender?.subject ?? 'human'} for a fashion fitting. $shape'
         '${hasMeasurementGuide ? 'Reference image ${hasPortrait ? 1 : 0} is the measured body-shape guide with front and side views of the same body. Use both as geometry references, particularly the abdomen depth in profile. Output one front-facing person only. ' : ''}'
         '$stature $framing'
         '$build Make regional differences clearly visible without changing unrelated areas. '
@@ -134,7 +139,7 @@ String cloudMeasuredAvatarPrompt(
               'If image 1 actually shows trousers or shorts, copy those instead. '
               'Do not merely recolour or redraw the fitting clothes. '
           : '';
-  return '${garmentReplacement}Edit reference image 0 in place. It shows the complete person to dress. '
+  return '${garmentReplacement}Edit reference image 0 in place. It shows the complete person to dress. $shape'
       '${hasPortrait ? 'Image 0 controls BODY GEOMETRY AND POSE ONLY, never facial identity. Any invented face in image 0 must be replaced with the original portrait face.' : 'Preserve the blank face from image 0.'} Preserve pose, shoulder width, chest volume, abdominal depth, hip width and leg fullness. '
       'Change only the clothes, leaving the same body underneath. '
       'The selected avatar is an adult ${gender?.subject ?? 'person'}. Preserve this gender and all entered measurements even for unisex clothing. Never infer the avatar gender or body dimensions from the garment or its model. '
@@ -246,4 +251,23 @@ String regionalShape(Map<String, String> values) {
     }
   }
   return '${text}Respect the shoulder span separately. Preserve these contrasts in the visible fabric drape. ';
+}
+
+String regionalFit(Map<String, String> values) {
+  final chest = double.parse(values['Chest']!);
+  final waist = double.parse(values['Waist']!);
+  final hips = double.parse(values['Hips']!);
+  final shoulders = double.tryParse(values['Shoulders'] ?? '');
+  final height = double.parse(values['Height']!);
+  return [
+    if (chest <= 87 && waist <= 69 && hips <= 93)
+      'Very slim adult, slender arms and legs.',
+    if (chest >= 108) 'Full chest and substantial upper arms.',
+    if (waist >= 98)
+      'Show a rounded belly below the waist, visible through the front drape.',
+    if (hips >= 114) 'Full seat, thighs and calves.',
+    if (shoulders != null)
+      'Shoulder span is ${(100 * shoulders / height).toStringAsFixed(1)} percent of standing height, independent of belly width.',
+    'Keep loose cuts. Show volume with seams and folds, not inflated sleeves. '
+  ].join(' ');
 }

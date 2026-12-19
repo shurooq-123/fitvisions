@@ -48,14 +48,18 @@ Future<Uint8List> resizeDressedAvatar(
     }
     final length = bottom - top;
     if (length < 32 || w < 32) return source;
-    final head = widths
-        .sublist(top + length ~/ 25, top + length ~/ 8)
-        .fold<int>(0, math.max);
+    // Ignore wide headwear by sampling the lower face.
+    final faceRows = widths.sublist(
+        top + (length * .085).round(), top + (length * .15).round())
+      ..sort();
+    final head = faceRows[faceRows.length ~/ 2];
     int shoulder = widths.indexWhere((x) => x > head * 1.6, top + length ~/ 8);
     if (shoulder < 0 || shoulder > top + length * .34)
       shoulder = top + (length * .18).round();
     final estimate = (shoulder - top) / .19;
-    final cropped = bottom >= h * .98 && estimate > length * 1.25;
+    final cropped = bottom >= h * .98 &&
+        estimate > length * 1.25 &&
+        widths[bottom] > length * .18;
     final unit = cropped ? estimate : length.toDouble();
     double ratio(String key) {
       final old = double.tryParse(before[key] ?? '');
@@ -63,7 +67,7 @@ Future<Uint8List> resizeDressedAvatar(
       return old == null || next == null || old <= 0 ? 1 : next / old;
     }
 
-    final sy = ratio('Height').clamp(.68, 1.45);
+    var sy = ratio('Height').clamp(.2, 5.0);
     // For a new render only, estimate a conservative minimum silhouette
     // including relaxed arms. Never shrink loose clothes to this minimum.
     final height = double.tryParse(after['Height'] ?? '') ?? 0;
@@ -89,16 +93,34 @@ Future<Uint8List> resizeDressedAvatar(
       if (!calibrate)
         return math.pow(ratio(key), .9).toDouble().clamp(.62, 1.7);
       final gain = value(key) * factor * length / (height * median(t));
-      if (gain < 1.035) return 1;
+      if (gain < 1 && value(key) > 0) {
+        // Small presets can start from a medium render. Limit correction
+        // so loose fabric is still recognisable.
+        final small = switch (key) {
+          'Chest' => (100 - value(key)) / 19,
+          'Waist' => (82 - value(key)) / 19,
+          _ => (106 - value(key)) / 19,
+        };
+        return math.max(gain, 1 - .16 * small.clamp(0.0, 1.0));
+      }
       // Ease into the safety limit so adjacent large sizes stay distinct.
       if (gain <= 1.5) return gain;
       return 1.5 + .35 * (1 - math.exp(-(gain - 1.5) / .35));
     }
 
     // FV | Scale each body region independently
-    final chest = scale('Chest', .27, .49);
-    final requestedWaist = scale('Waist', .405, .53);
-    final hip = scale('Hips', .52, .38);
+    final fullness = ((value('Waist') - 82) / 40).clamp(0.0, 1.0);
+    final chest = scale('Chest', .28, .50);
+    // A flared sleeve makes the outer span overestimate torso width.
+    // Estimate its contribution from adjacent rows, never from the face.
+    final sleeveRatio = median(.47) / math.max(1.0, median(.26));
+    final sleeve = ((sleeveRatio - 1.04) / .22).clamp(0.0, 1.0);
+    final rawWaist = scale('Waist', .395, .54 + .098 * fullness);
+    final requestedWaist = calibrate && value('Waist') >= 82
+        ? math.max(rawWaist,
+            1 + sleeve * fullness * .34 * (chest - 1).clamp(0.0, .20) * 5)
+        : rawWaist;
+    final hip = scale('Hips', .52, .49 + .035 * sleeve);
     // FV | Ease isolated waist changes to avoid stretching the sleeves.
     // Keep shared increases across the torso for larger sizes.
     final adjacent = ((chest + hip) / 2)
@@ -108,30 +130,59 @@ Future<Uint8List> resizeDressedAvatar(
     final waist = calibrate || requestedWaist == 1
         ? requestedWaist
         : adjacent + delta.sign * .18 * (1 - math.exp(-delta.abs() / .18));
-    final shoulders = scale('Shoulders', .205, 1.14);
-    final thigh = calibrate ? scale('Hips', .62, .33) : hip;
-    final calf = calibrate ? scale('Hips', .78, .26) : 1 + (hip - 1) * .78;
+    // The shoulder seam can fall on the neck or a hat-shifted row.
+    // Never amplify that narrow slice into a pair of padded shoulders.
+    final shoulders = calibrate
+        ? (value('Shoulders') > 0
+            ? (value('Shoulders') * 1.08 * length / (height * median(.245)))
+                .clamp(.85, value('Shoulders') > 56.5 ? 1.65 : 1.15)
+            : 1.0)
+        : math
+            .pow(ratio('Shoulders'), ratio('Chest') == 1 ? 1 : .55)
+            .toDouble()
+            .clamp(.55, 1.95);
+    final thigh = calibrate ? scale('Hips', .62, .40) : hip;
+    // Keep trouser seams continuous through knee and ankle.
+    final calf = calibrate
+        ? math.min(scale('Hips', .78, .36), thigh + .07)
+        : 1 + (hip - 1) * .78;
+    final lowerLeg = calibrate
+        ? scale('Hips', .88, .19)
+            .clamp(math.max(.84, calf - .10), math.max(1.35, calf - .10))
+        : 1 + (calf - 1) * .86;
+    // When width exceeds stature, fit the requested aspect ratio inside
+    // the canvas by shortening the figure instead of clipping its arms.
+    final extreme =
+        height > 0 && value('Shoulders') > height * .50 && median(.245) > 0;
+    if (extreme) {
+      final span = math.min(w * .96, median(.245) * shoulders);
+      sy = span * height / (value('Shoulders') * length);
+    }
     if (calibrate &&
-        [chest, waist, hip, shoulders, thigh, calf].every((v) => v == 1))
-      return source;
+        !extreme &&
+        [chest, waist, hip, shoulders, thigh, calf, lowerLeg]
+            .every((v) => v == 1)) return source;
     // Only simultaneous changes suggest a change in overall build.
     final gains = [chest, waist, hip];
     final build = (gains.reduce(math.min) - 1).clamp(0.0, .5) +
         (gains.reduce(math.max) - 1).clamp(-.4, 0.0);
+    // Blend adjacent stations for a continuous drape over loose sleeves.
+    final smooth = calibrate ? sleeve * .45 : 0.0;
     final knots = <(double, double)>[
       (0, 1),
       (.08, 1),
       (.115, preserveFace ? 1 : 1 + build * .16),
       (.145, preserveFace ? 1 : 1 + build * .22),
-      (.17, 1 + build * .48),
-      (.195, shoulders),
-      (cropped ? .218 : .27, chest),
-      (cropped ? .285 : .405, waist),
-      (cropped ? .42 : .49, hip),
-      (.54, hip),
+      (.17, 1 + build * .22),
+      (.215, shoulders),
+      if (extreme) (.245, shoulders),
+      (cropped ? .26 : .29, chest),
+      (cropped ? .335 : .405, waist + ((chest + hip) / 2 - waist) * smooth),
+      (cropped ? .42 : .49, hip + (waist - hip) * smooth),
+      (.54, hip + (thigh - hip) * smooth),
       (.62, thigh),
-      (.78, calf),
-      (.88, 1 + (calf - 1) * .7),
+      (.78, calf + (thigh - calf) * smooth),
+      (.88, lowerLeg.toDouble()),
       (.96, 1)
     ];
     // FV | Smooth transitions between body regions
@@ -151,7 +202,7 @@ Future<Uint8List> resizeDressedAvatar(
     final paint = ui.Paint()
       ..filterQuality = ui.FilterQuality.low
       ..isAntiAlias = false;
-    final headHeight = math.min(unit * .135, length * .26);
+    final headHeight = extreme ? 0.0 : math.min(unit * .135, length * .26);
     final bodyHeight = length - headHeight;
     final newHeight =
         math.max(h, (bodyHeight * sy + headHeight + top + h - bottom).ceil());
@@ -178,7 +229,24 @@ Future<Uint8List> resizeDressedAvatar(
         strip(0, 1, 0, left + 1);
         strip(w - 1.0, 1, w - left - 1, left + 1);
       }
-      strip(0, w.toDouble(), left, w * sx);
+      // Expand the torso inside the sleeves, tapering at neck and hips.
+      final t = (src - top) / unit;
+      final blend = math.min((t - .21) / .10, (.59 - t) / .11).clamp(0.0, 1.0);
+      final extra = (sx - 1).clamp(0.0, .65) * blend;
+      if (extra == 0 || widths[row] < 8) {
+        strip(0, w.toDouble(), left, w * sx);
+      } else {
+        final half = widths[row] * .26;
+        final middle = w / 2;
+        final inner = half * (sx + extra * .38);
+        final side = sx - extra * .78;
+        final edge = middle - inner;
+        strip(0, middle - half, edge - (middle - half) * side,
+            (middle - half) * side);
+        strip(middle - half, 2 * half, edge, 2 * inner);
+        strip(middle + half, middle - half, middle + inner,
+            (middle - half) * side);
+      }
     }
     final picture = recorder.endRecording();
     final result = await picture.toImage(w, newHeight);

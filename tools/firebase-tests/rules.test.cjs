@@ -278,3 +278,90 @@ test('notification pointer uses the original time and owner',async()=>{
  await assertFails(setDoc(doc(db,'recent/notifications/entries/fake'),data));
  await assertSucceeds(setDoc(doc(db,'recent/notifications/entries/'+key),data));
 });
+
+test('Live admin listeners receive verified sign-up, login, edits, feedback, plan and payment', async () => {
+  const {onSnapshot,getDocFromServer}=require('firebase/firestore');
+  const uid='live-review';
+  const user=env.authenticatedContext(uid,{email:uid+'@example.com',email_verified:true}).firestore();
+  const staff=admin.firestore();
+  const row=identity(uid);
+  const mine=c=>query(collection(staff,c),where('uid','==',uid));
+  // Start the listener before the write. Do not accept cached snapshots.
+  async function live(name,q,change,check){
+    let stop,timeout;
+    try{
+      await new Promise((resolve,reject)=>{
+        let started,previous;
+        timeout=setTimeout(()=>reject(Error('Timeout: '+name)),15000);
+        stop=onSnapshot(q,{includeMetadataChanges:true},snap=>{
+          if(snap.metadata.fromCache || snap.metadata.hasPendingWrites)return;
+          if(!started){
+            previous=snap.docs;
+            started=Date.now();
+            change().catch(reject);
+          }else if(check(snap.docs,previous)){
+            console.log('LIVE',name,Date.now()-started,'ms');
+            resolve();
+          }
+        },reject);
+      });
+    }finally{clearTimeout(timeout);stop?.();}
+  }
+  const history=(id,title)=>setDoc(doc(user,'history',id),{...row,title,createdAt:serverTimestamp()});
+  const active=docs=>docs.filter(d=>!d.data().archived).length;
+  await live('registration',collection(staff,'users'),()=>setDoc(doc(user,'users',uid),{...profile(uid),requiresEmailVerification:true}),
+    (docs,prior)=>active(docs)===active(prior)+1 && docs.some(d=>d.id===uid));
+  await live('login',mine('history'),()=>history('live-login','Signed in'),docs=>docs.some(d=>d.data().title==='Signed in'));
+  for(const waist of ['75','83']){
+    const m={measurementType:'bodyOnly',height:'170',weight:'65',chest:'93',waist,hip:'99'};
+    await live('measurements '+waist,mine('history'),async()=>{
+      const b=writeBatch(user);
+      b.set(doc(user,'measurements',uid),{...row,...m,updatedAt:serverTimestamp()});
+      b.set(doc(user,'history','live-'+waist),{...row,title:'Measurements saved / updated',editData:{measurements:m},createdAt:serverTimestamp()});
+      await b.commit();
+    },docs=>docs.some(d=>d.data().editData?.measurements.waist===waist));
+    assert.equal((await getDocFromServer(doc(user,'measurements',uid))).data().waist,waist);
+  }
+  await live('feedback',query(collection(staff,'feedback'),orderBy('createdAt','desc')),async()=>{
+    const b=writeBatch(user);
+    b.set(doc(user,'feedback','live-test'),{...row,message:'Live check',rating:5,createdAt:serverTimestamp()});
+    b.set(doc(user,'history','live-feedback'),{...row,title:'Feedback sent',createdAt:serverTimestamp()});
+    await b.commit();
+  },docs=>docs[0]?.data().uid===uid && docs[0].data().rating===5);
+  const plan=(await getDocFromServer(doc(user,'plans','basic'))).data();
+  const common={...row,planId:'basic',plan:plan.name,durationMonths:plan.durationMonths,features:plan.features,createdAt:serverTimestamp()};
+  const sub=doc(user,'subscriptions','live-sub');
+  await live('selected plan',mine('subscriptions'),()=>setDoc(sub,{...common,status:'selected',price:plan.price}),docs=>docs.some(d=>d.id==='live-sub'));
+  const startsAt=new Date(),expiresAt=new Date(startsAt.getTime()+14400000);
+  const day=expiresAt.getUTCDate();
+  expiresAt.setUTCMonth(expiresAt.getUTCMonth()+plan.durationMonths+1,0);
+  expiresAt.setUTCDate(Math.min(day,expiresAt.getUTCDate()));
+  expiresAt.setTime(expiresAt.getTime()-14400000);
+  await live('payment',collection(staff,'payments'),async()=>{
+    const b=writeBatch(user);
+    b.update(sub,{startsAt,expiresAt,paymentId:'live-sub',registeredAt:serverTimestamp()});
+    b.set(doc(user,'payments','live-sub'),{...common,subscriptionId:'live-sub',status:'pending',amount:plan.price,startsAt,expiresAt});
+    await b.commit();
+  },docs=>docs.some(d=>d.id==='live-sub'&&d.data().amount===plan.price));
+  assert.equal((await getDocFromServer(doc(staff,'subscriptions','live-sub'))).data().expiresAt.toMillis(),expiresAt.getTime());
+});
+
+test('A replayed login creates one history event and one recent pointer',async()=>{
+  const {runTransaction,getDocFromServer}=require('firebase/firestore');
+  const db=alice.firestore();
+  const ref=doc(db,'history','alice_login_once');
+  const pointer=doc(db,'recent/history/entries/999_alice_login_once');
+  async function record(){
+    return runTransaction(db,async tx=>{
+      if((await tx.get(ref)).exists())return false;
+      tx.set(ref,{...identity('alice'),title:'Signed in',createdAt:serverTimestamp()});
+      tx.set(pointer,{uid:'alice',sourceId:ref.id,record:ref,createdAt:serverTimestamp()});
+      return true;
+    });
+  }
+  assert.equal(await record(),true);
+  assert.equal(await record(),false);
+  assert.equal((await getDocFromServer(doc(admin.firestore(),ref.path))).data().title,'Signed in');
+  assert.equal((await getDocFromServer(doc(admin.firestore(),pointer.path))).data().record.path,ref.path);
+  await assertFails(getDocFromServer(doc(bob.firestore(),ref.path)));
+});

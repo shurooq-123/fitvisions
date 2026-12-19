@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {addMonths,period,reminderFor,paymentNotice,deliverPush} from './notification-worker.mjs';
+import {addMonths,period,reminderFor,paymentNotice,deliverPush,saveNotice} from './notification-worker.mjs';
 test('Oman midnight month boundary is clamped in local calendar',()=>{
  assert.equal(addMonths('2026-01-30T20:00:00Z',1).toISOString(),'2026-02-27T20:00:00.000Z');
 });
@@ -44,4 +44,21 @@ test('Expired device tokens are marked invalid without deleting the record',asyn
   return Response.json({fields:{archived:{booleanValue:false}}});
  };
  try{await deliverPush(doc,'test');assert.equal(marked,true);}finally{globalThis.fetch=original;}
+});
+
+test('A payment saved by email still queues push once and preserves read state',async()=>{
+ const original=globalThis.fetch;const changes=[];
+ const fields={uid:{stringValue:'u'},read:{booleanValue:true},emailSent:{booleanValue:true},pushPending:{booleanValue:false}};
+ globalThis.fetch=async(url,opts)=>{
+  if(opts.method==='POST')return new Response('{}',{status:409});
+  if(opts.method==='PATCH')changes.push(JSON.parse(opts.body).fields);
+  return Response.json({fields});
+ };
+ try{
+  await saveNotice('payment_1','u',{},'payment','test');
+  assert.deepEqual(changes,[{pushPending:{booleanValue:true}}]);
+  fields.pushSent={booleanValue:true};
+  await saveNotice('payment_1','u',{},'payment','test');
+  assert.equal(changes.length,1);
+ }finally{globalThis.fetch=original;}
 });

@@ -118,21 +118,21 @@ class MeasurementAvatar {
         waist = dimensions['Waist']!,
         hips = dimensions['Hips']!;
     final fullness = ((waist - 75) / 47).clamp(0.0, 1.0);
-    final abdomenDepth = h * .035 * fullness;
+    final abdomenDepth = waist * .045 * fullness;
     final lower = ((hips - 98) / 48).clamp(0.0, 1.0);
     final upper = ((chest - 92) / 48).clamp(0.0, 1.0);
     final overall = math.min(fullness, math.min(lower, upper));
     final neck = math.min(chest * .36, h * (.22 + .045 * overall));
     final torso = <List<AvatarPoint>>[];
     for (final station in <List<double>>[
-      [.44, hips * .7],
+      [.44, hips * .86],
       [.51, hips],
-      [.55, (hips + waist) / 2],
+      [.55, (hips + waist) / 2 + 3 * fullness],
       [.59, waist],
       [.66, (waist + chest) / 2],
       [.73, chest],
       [.78, chest * .95],
-      [.80, chest * .85],
+      [.80, chest * .87],
       [.82, neck * 1.45],
       [.84, neck],
       [.88, neck * .94]
@@ -140,17 +140,19 @@ class MeasurementAvatar {
       final y = station[0];
       var r = ring(y * h, station[1],
           z: y == .51
-              ? -h * .016 * lower
+              ? -h * .004 * lower
               : y == .59
                   ? abdomenDepth
-                  : y == .55 || y == .66
-                      ? abdomenDepth * .5
-                      : 0,
+                  : y == .55
+                      ? abdomenDepth * .78
+                      : y == .66
+                          ? abdomenDepth * .5
+                          : 0,
           ratio: y == .59
-              ? (depthRatio + .06 + .08 * fullness).clamp(.45, 1).toDouble()
+              ? (depthRatio + .06 + .025 * fullness).clamp(.45, 1).toDouble()
               : depthRatio);
       final shoulders = dimensions['Shoulders'];
-      if (station[0] == .80 && shoulders != null) {
+      if (station[0] == .78 && shoulders != null) {
         final stretch = shoulders / (r.first.x * 2);
         r = [for (final p in r) AvatarPoint(p.x * stretch, p.y, p.z)];
       }
@@ -159,7 +161,7 @@ class MeasurementAvatar {
       if (station[0] == .51) loops['Hips'] = r;
       if (station[0] == .59) loops['Waist'] = r;
       if (station[0] == .73) loops['Chest'] = r;
-      if (station[0] == .80 && shoulders != null) loops['Shoulders'] = r;
+      if (station[0] == .78 && shoulders != null) loops['Shoulders'] = r;
     }
     final smooth = <List<AvatarPoint>>[];
     for (var j = 0; j < torso.length - 1; j++) {
@@ -195,12 +197,12 @@ class MeasurementAvatar {
           [.025, .21],
           [.045, .17],
           [.12, .18],
-          [.22, .27],
+          [.22, .29],
           [.28, .24],
-          [.37, .37],
+          [.37, .40],
           [.46, .47]
         ])
-          ring(h * s[0], hips * s[1] * (s[0] >= .12 ? 1 + .17 * lower : 1),
+          ring(h * s[0], hips * s[1] * (s[0] >= .12 ? 1 + .12 * lower : 1),
               x: sign * hipWidth * .48,
               z: s[0] < .045 ? h * .024 : 0,
               ratio: s[0] < .045 ? 1.65 : .88)
@@ -222,6 +224,7 @@ class MeasurementAvatar {
           ring(h * s[0], chest * s[1] * (1 + .12 * upper),
               x: sign *
                   shoulder *
+                  (1 - .12 * overall * ((.80 - s[0]) / .18).clamp(0.0, 1.0)) *
                   (dimensions.containsKey('Shoulders') ? s[2] / 1.1 : s[2]),
               ratio: s[0] < .43 ? .69 : .90)
       ];

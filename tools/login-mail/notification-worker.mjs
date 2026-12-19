@@ -71,7 +71,8 @@ export async function saveNotice(id,uid,message,kind,token,push=true) {
   const existing=decode((await api(`notifications/${id}`,token)).fields);
   if(existing.uid!==uid)throw Error('Notification owner mismatch');
   // Preserve read status and completed delivery while adding the push channel.
-  if(push && existing.pushPending===undefined && existing.pushSent!==true) await patch(`notifications/${id}`,token,{pushPending:true});
+  // Email may create a payment notice before the push worker sees it.
+  if(push && existing.pushPending!==true && existing.pushSent!==true) await patch(`notifications/${id}`,token,{pushPending:true});
   return false;
  }
 }
@@ -145,7 +146,7 @@ export async function tick() {
     const r=records[i];
     // Do not deliver a flood of historical confirmations when starting the worker.
     if(new Date(r.createdAt).getTime()<startedAt-300000 || handledPayments.has(r.id))continue;
-    await saveNotice(`payment_${r.id}`,uid,paymentNotice(r,i>0),'payment',token);
+    await saveNotice(`payment_${r.id}`,uid,paymentNotice(r),'payment',token);
     if(i>0)await saveNotice(`renewal_${r.id}`,uid,paymentNotice(r,true),'subscription',token);
     handledPayments.add(r.id);
    }

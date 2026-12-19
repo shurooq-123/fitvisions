@@ -195,9 +195,11 @@ const server = http.createServer(async (req, res) => {
   } catch { return reply(res,502,{error:'Email service could not complete the request. Try again later.'}); }
 });
 server.requestTimeout = 30000;
+import {startRecentIndex} from './recent-index.mjs';
 import {startNotificationWorker} from './notification-worker.mjs';
 server.listen(8789,'127.0.0.1',async()=>{
   startNotificationWorker();
+  startRecentIndex();
   await writeFile('build/mail-setup-url.txt',origin+setupPath);
   console.log('Local login email server ready; awaiting sender setup.');
 });

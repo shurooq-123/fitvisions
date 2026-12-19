@@ -1,6 +1,6 @@
 import 'recent_records.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'app_data_service.dart';
+import 'login_activity.dart';
 import 'password_policy.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -166,7 +166,7 @@ class AuthService {
     final role =
         await _repository.loginAndGetRole(email: email, password: password);
     try {
-      await AppDataService.addHistory('Signed in')
+      await LoginActivity.record()
           .timeout(const Duration(seconds: 8));
     } catch (_) {
       // A logging outage must not prevent access to an authenticated account.

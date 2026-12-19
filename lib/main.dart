@@ -40,6 +40,7 @@ import 'screens/personal_cloth_measurement_screen.dart';
 import 'screens/feedback_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/profile_screen.dart';
+import 'services/login_activity.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +52,7 @@ void main() async {
   await AppLanguage.load();
 
   runApp(const FitVisionsApp());
+  LoginActivity.start();
   unawaited(EventNotificationService.start());
   unawaited(NotificationService.start().catchError((_) {
     NotificationService.status.value =
