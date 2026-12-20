@@ -40,6 +40,7 @@ class AiGenerationScreen extends StatefulWidget {
       this.measurementsInInches = false,
       this.clothingPhoto,
       this.secondClothingPhoto,
+      this.initialInspection,
       this.clothingRefs = const [],
       this.twoPiece = false,
       this.garmentType,
@@ -68,6 +69,7 @@ class AiGenerationScreen extends StatefulWidget {
   final String title, prompt;
   final String outfitDetails;
   final String? secondClothingPhoto;
+  final ClothingInspection? initialInspection;
   final List<String> clothingRefs;
   final bool twoPiece;
   final List<String> photos;
@@ -183,6 +185,13 @@ class _AiGenerationScreenState extends State<AiGenerationScreen> {
     lastClothing = widget.clothingPhoto;
     if (widget.generator == null && !hasMeasuredPreview) loadSubscription();
     clothingPhoto = widget.clothingPhoto;
+    // Reuse the exact image check performed after selection.
+    final inspection = widget.initialInspection;
+    if (inspection != null && clothingPhoto != null) {
+      checkedCategory = inspection.category;
+      checkedClothing = clothingPhoto;
+      if (inspection.twoPiece) separateColours = true;
+    }
     garmentCut = widget.garmentType ??
         (widget.avatarGender == null ? suggestedGarmentCut() : null);
     measures = {

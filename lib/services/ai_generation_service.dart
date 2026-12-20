@@ -5,6 +5,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+typedef ClothingInspection = ({String category, bool twoPiece, String part});
+
+bool needsSecondItem(ClothingInspection? item) =>
+    item != null &&
+    !item.twoPiece &&
+    (item.part == 'top' || item.part == 'bottom');
+
 class AiGenerationService {
   static const cloudEndpoint = String.fromEnvironment('FITVISIONS_CLOUD_URL');
   static const localEndpoint = String.fromEnvironment('FITVISIONS_AI_URL');
@@ -96,11 +103,15 @@ class AiGenerationService {
   }
 
   // FV | Identify clothing and separate pieces
-  static Future<({String category, bool twoPiece})> inspectClothing(
-      Uint8List photo) async {
+  static Future<ClothingInspection> inspectClothing(Uint8List photo) async {
     final data =
         await _post('/clothing-category', {'image': await reference(photo)});
-    return clothingInfo(data);
+    final info = clothingInfo(data);
+    return (
+      category: info.category,
+      twoPiece: info.twoPiece,
+      part: data['part'] is String ? data['part'] as String : 'unknown'
+    );
   }
 
   static ({String category, bool twoPiece}) clothingInfo(

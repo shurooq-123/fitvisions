@@ -41,10 +41,11 @@ class _PersonalClothMeasurementScreenState
   bool inches = false;
 
   File? clothImage, secondClothImage;
+  ClothingInspection? primaryInfo, secondaryInfo;
   String? savedSecondPath, originalClothPath;
   // FV | Offer a second clothing item
   Future<void> chooseSecond() async {
-    if (loading || clothImage == null) return;
+    if (loading || clothImage == null || !needsSecondItem(primaryInfo)) return;
     final source = await showDialog<String>(
         context: context,
         builder: (ctx) => SimpleDialog(
@@ -58,9 +59,6 @@ class _PersonalClothMeasurementScreenState
                   SimpleDialogOption(
                       onPressed: () => Navigator.pop(ctx, 'album'),
                       child: const AppText('Choose another photo')),
-                  SimpleDialogOption(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const AppText('Keep current selection')),
                 ]));
     if (!mounted || source == null) return;
     await pickImage('cloth',
@@ -110,9 +108,7 @@ class _PersonalClothMeasurementScreenState
               requestFullMetadata: false)
           : XFile(existing);
       if (image == null || !mounted) return;
-      bool cropped = false;
-      final edited =
-          await editPhoto(context, image.path, onCropped: () => cropped = true);
+      final edited = await editPhoto(context, image.path);
       if (edited == null || !mounted) return;
       if (await File(edited).length() > AccountArchive.maxBytes) {
         if (mounted) showMessage('Choose a photo up to 8.4 MB.');
@@ -125,17 +121,36 @@ class _PersonalClothMeasurementScreenState
         if (mounted) showMessage('Please upload a clear photo of one face.');
         return;
       }
+      // Inspect the final selection, whether cropped or picked directly.
+      ClothingInspection? info;
+      if (kind == 'cloth') {
+        try {
+          info = await AiGenerationService.inspectClothing(
+              await File(edited).readAsBytes());
+        } catch (_) {
+          // An unavailable classifier must not trigger a missing-item prompt.
+          // Generation retries its own clothing check.
+        }
+        if (!mounted) return;
+      }
       final path =
           await AppDataService.saveImage(edited, kind, secondary: second);
       if (!mounted) return;
       setState(() {
         if (second) {
+          secondaryInfo = info;
           secondClothImage = File(edited);
           savedSecondPath = path;
         } else if (kind == 'cloth') {
+          primaryInfo = info;
           originalClothPath = image.path;
-          // FV | Offer another item after cropping
-          offerSecond = cropped && secondClothImage == null;
+          // Drop stale pairings when the first image is replaced.
+          if (!needsSecondItem(info) || info?.part == secondaryInfo?.part) {
+            secondaryInfo = null;
+            secondClothImage = null;
+            savedSecondPath = null;
+          }
+          offerSecond = needsSecondItem(info) && secondClothImage == null;
           clothImage = File(edited);
           savedClothPath = path;
         } else {
@@ -217,6 +232,7 @@ class _PersonalClothMeasurementScreenState
                   measurements: measurements,
                   measurementsInInches: inches,
                   clothingPhoto: clothImage?.path,
+                  initialInspection: primaryInfo,
                   secondClothingPhoto: secondClothImage?.path,
                   clothingRefs: [
                     if (savedClothPath != null) savedClothPath!,
@@ -291,7 +307,7 @@ class _PersonalClothMeasurementScreenState
               if (secondClothImage != null)
                 photoBox('Second clothing item', secondClothImage, chooseSecond,
                     second: true)
-              else if (clothImage != null)
+              else if (clothImage != null && needsSecondItem(primaryInfo))
                 TextButton.icon(
                     onPressed: loading ? null : chooseSecond,
                     icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -360,10 +376,12 @@ class _PersonalClothMeasurementScreenState
                             : () => setState(() {
                                   if (second || label.startsWith('Clothing')) {
                                     if (!second) {
+                                      primaryInfo = secondaryInfo;
                                       clothImage = secondClothImage;
                                       savedClothPath = savedSecondPath;
                                       originalClothPath = null;
                                     }
+                                    secondaryInfo = null;
                                     secondClothImage = null;
                                     savedSecondPath = null;
                                   } else {

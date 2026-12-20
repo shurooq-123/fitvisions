@@ -4,7 +4,6 @@ const arabic = <String, String>{
   "Add a second clothing item?": "هل تريد إضافة قطعة ثانية؟",
   "Crop another item from this photo": "قص قطعة أخرى من نفس الصورة",
   "Choose another photo": "اختيار صورة أخرى من الألبوم",
-  "Keep current selection": "الاكتفاء بالاختيار الحالي",
   "Second clothing item": "القطعة الثانية",
   "Add a second item (optional)": "إضافة قطعة ثانية (اختياري)",
   "Two separate pieces": "قطعتان منفصلتان",
